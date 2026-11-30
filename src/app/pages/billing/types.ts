@@ -56,6 +56,14 @@ export interface CalcJson {
     unclassifiedLegs: number;
     items: CalcJsonItem[];
     roundingDiff?: number | null;
+    /** Itens de franquia não enviados que seguem com valor no contrato da Omie. */
+    staleItems?: StaleItem[];
+}
+
+export interface StaleItem {
+    codServico: number;
+    codItem: number;
+    valorTotal: number;
 }
 
 export interface BillingRunClient {

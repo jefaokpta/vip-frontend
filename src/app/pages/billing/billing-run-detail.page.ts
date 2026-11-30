@@ -1,14 +1,14 @@
-import {Component, OnDestroy, OnInit} from '@angular/core';
-import {CurrencyPipe, DatePipe, JsonPipe} from '@angular/common';
-import {ActivatedRoute, RouterLink} from '@angular/router';
-import {MessageService, PrimeTemplate} from 'primeng/api';
-import {Button} from 'primeng/button';
-import {Card} from 'primeng/card';
-import {TableModule} from 'primeng/table';
-import {Toast} from 'primeng/toast';
-import {BillingService} from '@/pages/billing/billing.service';
-import {BillingRunClient, BillingRunDetail, BillingRunSummary} from '@/pages/billing/types';
-import {inclusivePeriodEnd, POLLING_MS, processedCount} from '@/pages/billing/billing.utils';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { CurrencyPipe, DatePipe, JsonPipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MessageService, PrimeTemplate } from 'primeng/api';
+import { Button } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { TableModule } from 'primeng/table';
+import { Toast } from 'primeng/toast';
+import { BillingService } from '@/pages/billing/billing.service';
+import { BillingRunClient, BillingRunDetail, BillingRunSummary } from '@/pages/billing/types';
+import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/billing.utils';
 
 @Component({
     selector: 'app-billing-run-detail-page',
@@ -64,6 +64,13 @@ import {inclusivePeriodEnd, POLLING_MS, processedCount} from '@/pages/billing/bi
                                     <div>
                                         {{ item.codServico }}/{{ item.codItem }}:
                                         {{ item.value | currency: 'BRL' : 'symbol' : '1.2-2' }}
+                                    </div>
+                                }
+                                @for (stale of client.calc?.staleItems ?? []; track $index) {
+                                    <div class="stale-item text-orange-500" title="A Omie continua cobrando este valor">
+                                        <i class="pi pi-exclamation-triangle"></i>
+                                        {{ stale.codServico }}/{{ stale.codItem }} não atualizado:
+                                        {{ stale.valorTotal | currency: 'BRL' : 'symbol' : '1.2-2' }} no contrato
                                     </div>
                                 }
                             </td>

@@ -34,9 +34,9 @@ describe('BillingRunDetailPage', () => {
         ]
     };
 
-    const build = (active: boolean) => {
+    const build = (active: boolean, d: BillingRunDetail = detail) => {
         service = jasmine.createSpyObj('BillingService', ['getRun', 'listRuns', 'rerun']);
-        service.getRun.and.resolveTo(detail);
+        service.getRun.and.resolveTo(d);
         service.listRuns.and.resolveTo({ active, runs: [] });
         TestBed.configureTestingModule({
             imports: [BillingRunDetailPage],
@@ -73,5 +73,24 @@ describe('BillingRunDetailPage', () => {
         build(false);
         const btn = fixture.nativeElement.querySelector('.btn-reexecutar button');
         expect(btn.hasAttribute('disabled')).toBeFalse();
+    }));
+
+    it('avisa item de franquia nao atualizado que segue com valor no contrato', fakeAsync(() => {
+        const calc = {
+            params: {} as any,
+            costByClass: {},
+            secondsByClass: {},
+            minutes: 10,
+            cost0800: 0,
+            cost4000: 0,
+            unclassifiedLegs: 0,
+            items: [{ codServico: 102, codItem: 555, rawValue: 100, value: 100 }],
+            staleItems: [{ codServico: 103, codItem: 556, valorTotal: 40 }]
+        };
+        build(false, { ...detail, clients: [{ ...detail.clients[0], status: 'SIMULADO', calc }] });
+        const aviso = fixture.nativeElement.querySelector('.stale-item');
+        expect(aviso).not.toBeNull();
+        expect(aviso.textContent).toContain('103/556');
+        expect(aviso.textContent).toContain('não atualizado');
     }));
 });
