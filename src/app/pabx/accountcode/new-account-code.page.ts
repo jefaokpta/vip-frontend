@@ -109,7 +109,10 @@ export class NewAccountCodePage implements OnInit {
         this.accountCodeService
             .findAll()
             .then((accountCodes) => {
-                this.codeOptions = accountCodes.map((accountCode) => ({
+                this.codeOptions = accountCodes
+                    .filter((accountCode) => accountCode.code.endsWith('.00'))
+                    .sort((a, b) => parseFloat(a.code) - parseFloat(b.code))
+                    .map((accountCode) => ({
                     label: accountCode.title,
                     value: accountCode.code
                 }));

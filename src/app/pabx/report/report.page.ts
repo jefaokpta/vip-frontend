@@ -332,7 +332,8 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
         if (range.length === 2 && range[0] && range[1]) {
             return this.isSameDay(range[0], range[1]);
         }
-        return false;
+        // Sem período selecionado, a página carrega as chamadas de hoje.
+        return true;
     });
 
     readonly chartTitle = computed(() => (this.isSingleDay() ? 'Chamadas por Hora' : 'Chamadas por Dia'));
