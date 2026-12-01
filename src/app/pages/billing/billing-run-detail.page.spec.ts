@@ -1,8 +1,8 @@
-import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks } from '@angular/core/testing';
-import { ActivatedRoute, provideRouter } from '@angular/router';
-import { BillingRunDetailPage } from '@/pages/billing/billing-run-detail.page';
-import { BillingService } from '@/pages/billing/billing.service';
-import { BillingRunDetail } from '@/pages/billing/types';
+import {ComponentFixture, fakeAsync, flushMicrotasks, TestBed} from '@angular/core/testing';
+import {ActivatedRoute, provideRouter} from '@angular/router';
+import {BillingRunDetailPage} from '@/pages/billing/billing-run-detail.page';
+import {BillingService} from '@/pages/billing/billing.service';
+import {BillingRunDetail} from '@/pages/billing/types';
 
 describe('BillingRunDetailPage', () => {
     let service: jasmine.SpyObj<BillingService>;
@@ -35,7 +35,14 @@ describe('BillingRunDetailPage', () => {
     };
 
     const build = (active: boolean, d: BillingRunDetail = detail) => {
-        service = jasmine.createSpyObj('BillingService', ['getRun', 'listRuns', 'rerun']);
+        service = jasmine.createSpyObj('BillingService', ['getRun', 'listRuns', 'rerun', 'getOmieConfig']);
+        service.getOmieConfig.and.resolveTo({
+            codServicoConsumo: 101,
+            codServicoMinutos: 102,
+            codServicoInternacional: 105,
+            codServico0800: 103,
+            codServico4000: 104
+        });
         service.getRun.and.resolveTo(d);
         service.listRuns.and.resolveTo({ active, runs: [] });
         TestBed.configureTestingModule({
@@ -90,7 +97,29 @@ describe('BillingRunDetailPage', () => {
         build(false, { ...detail, clients: [{ ...detail.clients[0], status: 'SIMULADO', calc }] });
         const aviso = fixture.nativeElement.querySelector('.stale-item');
         expect(aviso).not.toBeNull();
-        expect(aviso.textContent).toContain('103/556');
+        expect(aviso.textContent).toContain('Franquia 0800');
         expect(aviso.textContent).toContain('não atualizado');
+    }));
+
+    it('mostra o nome do item em vez do codigo de servico', fakeAsync(() => {
+        const calc = {
+            params: {} as any,
+            costByClass: {},
+            secondsByClass: {},
+            minutes: 10,
+            cost0800: 0,
+            cost4000: 0,
+            unclassifiedLegs: 0,
+            items: [
+                { codServico: 102, codItem: 555, rawValue: 100, value: 100 },
+                { codServico: 999, codItem: 557, rawValue: 5, value: 5 }
+            ],
+            staleItems: []
+        };
+        build(false, { ...detail, clients: [{ ...detail.clients[0], status: 'SIMULADO', calc }] });
+        const texto = fixture.nativeElement.textContent;
+        expect(texto).toContain('Franquia Minutos');
+        expect(texto).not.toContain('102/555');
+        expect(texto).toContain('Serviço 999');
     }));
 });

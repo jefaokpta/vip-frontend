@@ -1,14 +1,14 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
-import { CurrencyPipe, DatePipe, JsonPipe } from '@angular/common';
-import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MessageService, PrimeTemplate } from 'primeng/api';
-import { Button } from 'primeng/button';
-import { Card } from 'primeng/card';
-import { TableModule } from 'primeng/table';
-import { Toast } from 'primeng/toast';
-import { BillingService } from '@/pages/billing/billing.service';
-import { BillingRunClient, BillingRunDetail, BillingRunSummary } from '@/pages/billing/types';
-import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/billing.utils';
+import {Component, OnDestroy, OnInit} from '@angular/core';
+import {CurrencyPipe, DatePipe, JsonPipe} from '@angular/common';
+import {ActivatedRoute, RouterLink} from '@angular/router';
+import {MessageService, PrimeTemplate} from 'primeng/api';
+import {Button} from 'primeng/button';
+import {Card} from 'primeng/card';
+import {TableModule} from 'primeng/table';
+import {Toast} from 'primeng/toast';
+import {BillingService} from '@/pages/billing/billing.service';
+import {BillingRunClient, BillingRunDetail, BillingRunSummary} from '@/pages/billing/types';
+import {inclusivePeriodEnd, POLLING_MS, processedCount} from '@/pages/billing/billing.utils';
 
 @Component({
     selector: 'app-billing-run-detail-page',
@@ -62,14 +62,14 @@ import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/
                             <td>
                                 @for (item of client.calc?.items ?? []; track $index) {
                                     <div>
-                                        {{ item.codServico }}/{{ item.codItem }}:
+                                        {{ itemName(item.codServico) }}:
                                         {{ item.value | currency: 'BRL' : 'symbol' : '1.2-2' }}
                                     </div>
                                 }
                                 @for (stale of client.calc?.staleItems ?? []; track $index) {
                                     <div class="stale-item text-orange-500" title="A Omie continua cobrando este valor">
                                         <i class="pi pi-exclamation-triangle"></i>
-                                        {{ stale.codServico }}/{{ stale.codItem }} não atualizado:
+                                        {{ itemName(stale.codServico) }} não atualizado:
                                         {{ stale.valorTotal | currency: 'BRL' : 'symbol' : '1.2-2' }} no contrato
                                     </div>
                                 }
@@ -127,6 +127,7 @@ export class BillingRunDetailPage implements OnInit, OnDestroy {
     private loadFailed = false;
     private timer: ReturnType<typeof setInterval> | null = null;
     private readonly id: number;
+    private itemNames = new Map<number, string>();
 
     constructor(
         private readonly billingService: BillingService,
@@ -146,6 +147,23 @@ export class BillingRunDetailPage implements OnInit, OnDestroy {
 
     ngOnInit(): void {
         this.load();
+        // Só para dar nome aos itens; se falhar, a tela mostra o código do serviço
+        this.billingService
+            .getOmieConfig()
+            .then((config) => {
+                this.itemNames = new Map([
+                    [config.codServicoConsumo, 'Franquia Consumo'],
+                    [config.codServicoMinutos, 'Franquia Minutos'],
+                    [config.codServicoInternacional, 'Franquia Internacional'],
+                    [config.codServico0800, 'Franquia 0800'],
+                    [config.codServico4000, 'Franquia 40XX']
+                ]);
+            })
+            .catch(() => {});
+    }
+
+    itemName(codServico: number): string {
+        return this.itemNames.get(codServico) ?? `Serviço ${codServico}`;
     }
 
     ngOnDestroy(): void {
