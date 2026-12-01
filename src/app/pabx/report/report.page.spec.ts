@@ -54,4 +54,21 @@ describe('ReportPage', () => {
         expect(fixture.componentInstance.dateRange()).toEqual(previousRange);
         expect(fixture.componentInstance.statusFilter()).toBe('ANSWERED');
     });
+    it('primeira carga (chamadas de hoje, sem período): gráfico por hora', () => {
+        const fixture = TestBed.createComponent(ReportPage);
+        const page = fixture.componentInstance;
+
+        expect(page.dateRange()).toEqual([]);
+        expect(page.isSingleDay()).toBeTrue();
+        expect(page.chartTitle()).toBe('Chamadas por Hora');
+    });
+
+    it('período de vários dias: gráfico por dia', () => {
+        const fixture = TestBed.createComponent(ReportPage);
+        const page = fixture.componentInstance;
+        page.dateRange.set([new Date(2026, 0, 1), new Date(2026, 0, 5)]);
+
+        expect(page.isSingleDay()).toBeFalse();
+        expect(page.chartTitle()).toBe('Chamadas por Dia');
+    });
 });
