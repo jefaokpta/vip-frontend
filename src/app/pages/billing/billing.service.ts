@@ -1,7 +1,7 @@
-import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
-import { executeRequest, httpHeaders } from '@/util/utils';
+import {Injectable} from '@angular/core';
+import {HttpClient} from '@angular/common/http';
+import {environment} from '../../../environments/environment';
+import {executeRequest, httpHeaders} from '@/util/utils';
 import {
     BillingMode,
     BillingRunDetail,
@@ -50,7 +50,8 @@ export class BillingService {
 
     startRun(mode: BillingMode): Promise<BillingRunSummary> {
         return executeRequest(
-            this.http.post<BillingRunSummary>(`${this.BACKEND}/billing/runs`, { mode }, httpHeaders())
+            this.http.post<BillingRunSummary>(`${this.BACKEND}/billing/runs`, { mode }, httpHeaders()),
+            120_000 // lista todos os contratos na Omie de forma síncrona antes de responder
         );
     }
 
