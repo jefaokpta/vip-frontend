@@ -322,7 +322,10 @@ export class EditQueuePage implements OnInit {
                 this.queue = queue;
                 this.mohs = mohs;
                 this.surveys = surveys;
-                this.selectedUsers = queue.memberIds.map((id) => users.find((u) => u.id === id)!).filter(Boolean);
+                // Ignora ids de membros que não existem mais (ex.: usuário excluído), senão o PickList quebra com undefined.
+                this.selectedUsers = queue.memberIds
+                    .map((id) => users.find((u) => u.id === id))
+                    .filter((u): u is User => u !== undefined);
                 this.availableUsers = users.filter((u) => !queue.memberIds.includes(u.id)).sort(byName);
                 this.form = this.fb.group({
                     name: [queue.name, [Validators.required]],
