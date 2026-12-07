@@ -222,6 +222,17 @@ import {Tab, TabList, TabPanel, TabPanels, Tabs} from 'primeng/tabs';
                                     formControlName="franchise4000"
                                 />
                             </div>
+                            <div class="field mb-4">
+                                <label for="contractedExtensions" class="block mb-2">Ramais contratados (opcional)</label>
+                                <input
+                                    id="contractedExtensions"
+                                    type="number"
+                                    step="1"
+                                    min="0"
+                                    pInputText
+                                    formControlName="contractedExtensions"
+                                />
+                            </div>
                             <p-button
                                 type="submit"
                                 label="Salvar"
@@ -316,7 +327,9 @@ export class EditCompanyPage implements OnInit {
                 franchiseMinutes: minutos ? Number(v.franchiseMinutes) || 0 : 0,
                 exceedingMinuteRate: minutos ? Number(v.exceedingMinuteRate) || 0 : 0,
                 franchise0800: Number(v.franchise0800) || 0,
-                franchise4000: Number(v.franchise4000) || 0
+                franchise4000: Number(v.franchise4000) || 0,
+                contractedExtensions:
+                    v.contractedExtensions === null || v.contractedExtensions === '' ? null : Number(v.contractedExtensions)
             })
             .then(() => this.messageService.add({ severity: 'success', summary: 'Franquia salva', life: 5_000 }))
             .catch((err) =>
@@ -337,7 +350,8 @@ export class EditCompanyPage implements OnInit {
             franchiseMinutes: [0],
             exceedingMinuteRate: [0],
             franchise0800: [0],
-            franchise4000: [0]
+            franchise4000: [0],
+            contractedExtensions: [null as number | null]
         });
         this.form = this.fb.group({
             id: ['', [Validators.required]],
