@@ -16,6 +16,8 @@ import {ActivatePeerDialogComponent} from '@/layout/components/activate-peer-dia
 import {ReportStateService} from '@/pabx/report/report-state.service';
 import {DacReportStateService} from '@/pabx/dac-report/dac-report-state.service';
 import {MyCallsStateService} from '@/pages/dashboard/my-calls-state.service';
+import {MessageService} from 'primeng/api';
+import {Toast} from 'primeng/toast';
 
 @Component({
     selector: '[app-topbar]',
@@ -33,9 +35,12 @@ import {MyCallsStateService} from '@/pages/dashboard/my-calls-state.service';
         WebphoneTopbarComponent,
         FormsModule,
         ReactiveFormsModule,
-        ActivatePeerDialogComponent
+        ActivatePeerDialogComponent,
+        Toast
     ],
-    template: `<div class="layout-topbar">
+    providers: [MessageService],
+    template: `<p-toast />
+        <div class="layout-topbar">
             <div class="topbar-start">
                 <button
                     #menubutton
@@ -61,7 +66,7 @@ import {MyCallsStateService} from '@/pages/dashboard/my-calls-state.service';
                     <li *ngIf="user().managingCompany">
                         <p-button severity="warn" (click)="exitManagingCompany()">
                             <i class="pi pi-sign-out"></i>
-                            {{ user().managingCompany!.name }}
+                            {{ user().managingCompany!.companyId }} - {{ user().managingCompany!.name }}
                         </p-button>
                     </li>
                     <li class="ml-3">
@@ -114,7 +119,8 @@ export class AppTopbar implements OnInit {
         private readonly router: Router,
         private readonly reportState: ReportStateService,
         private readonly dacReportState: DacReportStateService,
-        private readonly myCallsState: MyCallsStateService
+        private readonly myCallsState: MyCallsStateService,
+        private readonly messageService: MessageService
     ) {}
 
     ngOnInit(): void {
@@ -145,12 +151,21 @@ export class AppTopbar implements OnInit {
     }
 
     exitManagingCompany() {
-        this.userService.exitManageCompany().then(() => {
-            this.reportState.reset();
-            this.dacReportState.reset();
-            this.myCallsState.reset();
-            this.router.navigate(['/']);
-        });
+        this.userService
+            .exitManageCompany()
+            .then(() => {
+                this.reportState.reset();
+                this.dacReportState.reset();
+                this.myCallsState.reset();
+                this.router.navigate(['/']);
+            })
+            .catch(() => {
+                this.messageService.add({
+                    severity: 'error',
+                    summary: 'Não foi possível sair da empresa',
+                    detail: 'Tente novamente mais tarde.'
+                });
+            });
     }
 
     onMenuButtonClick() {
