@@ -97,6 +97,12 @@ import {Transcription} from '@/types/transcription';
                     <div class="flex flex-col gap-1">
                         <span class="text-xs font-semibold uppercase tracking-wide text-gray-400">Custo</span>
                         <span class="font-medium">{{ cdr.cost | currency: 'BRL' : true : '1.2-2' }}</span>
+                        @if (interactionsCost() > 0) {
+                            <span class="text-xs text-gray-400">
+                                Chamada {{ cdr.cost - interactionsCost() | currency: 'BRL' : true : '1.2-2' }} +
+                                interações {{ interactionsCost() | currency: 'BRL' : true : '1.2-2' }}
+                            </span>
+                        }
                     </div>
                     <div class="flex flex-col gap-1">
                         <span class="text-xs font-semibold uppercase tracking-wide text-gray-400">Centro de Custo</span>
@@ -130,6 +136,20 @@ import {Transcription} from '@/types/transcription';
                                             @if (interaction.channelDst.isLeader) {
                                                 <p-tag value="Líder" severity="info" class="ml-2" />
                                             }
+                                        </span>
+                                    </div>
+                                }
+                                @if (interaction.cost && interaction.cost > 0) {
+                                    <div class="flex flex-col gap-1 ml-auto text-right">
+                                        <span class="text-xs font-semibold uppercase tracking-wide text-gray-400"
+                                            >Custo</span
+                                        >
+                                        <span class="font-medium">
+                                            {{ interaction.cost | currency: 'BRL' : true : '1.2-2' }}
+                                        </span>
+                                        <span class="text-xs text-gray-400">
+                                            {{ formatDuration(interaction.billableSeconds ?? 0) }} ·
+                                            {{ costCenterLabel(interaction.accountCode, costCenterLabelsByCode) }}
                                         </span>
                                     </div>
                                 }
@@ -224,6 +244,10 @@ export class ReportDetailPage implements OnInit {
                     life: 10_000
                 });
             });
+    }
+
+    interactionsCost(): number {
+        return (this.cdr?.interactions ?? []).reduce((sum, i) => sum + (i.cost ?? 0), 0);
     }
 
     private loadTranscriptions(uniqueId: string): void {

@@ -10,6 +10,9 @@ export interface ChannelInteraction {
     readonly channelSrc: CdrChannel;
     readonly channelDst: CdrChannel | null;
     readonly recordingUrl: string | null;
+    readonly cost: number | null;
+    readonly accountCode: string | null;
+    readonly billableSeconds: number | null;
 }
 
 export interface CdrDetail {
