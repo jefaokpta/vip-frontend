@@ -136,4 +136,39 @@ describe('BillingRunsPage', () => {
         expect(messages.add).toHaveBeenCalledTimes(1);
         fixture.destroy();
     }));
+
+    it('enquanto inicia, desabilita os botoes e mostra que esta iniciando', fakeAsync(() => {
+        build(false);
+        settle();
+        let resolver!: () => void;
+        service.startRun.and.returnValue(new Promise<void>((r) => (resolver = r)) as never);
+        fixture.componentInstance.start('SIMULACAO');
+        fixture.detectChanges();
+        expect(el().querySelector('#btn-executar button')?.hasAttribute('disabled')).toBeTrue();
+        expect(el().querySelector('#btn-simular button')?.hasAttribute('disabled')).toBeTrue();
+        expect(el().querySelector('#starting-msg')?.textContent).toContain('Iniciando simulação');
+        resolver();
+        settle();
+        expect(el().querySelector('#starting-msg')).toBeNull();
+    }));
+
+    it('ignora segundo clique enquanto inicia', fakeAsync(() => {
+        build(false);
+        settle();
+        service.startRun.and.returnValue(new Promise<void>(() => {}) as never);
+        fixture.componentInstance.start('REAL');
+        fixture.componentInstance.start('REAL');
+        expect(service.startRun).toHaveBeenCalledTimes(1);
+    }));
+
+    it('libera os botoes se iniciar falhar', fakeAsync(() => {
+        build(false);
+        settle();
+        spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+        service.startRun.and.rejectWith({ error: { message: 'x' } });
+        fixture.componentInstance.start('REAL');
+        settle();
+        expect(el().querySelector('#btn-executar button')?.hasAttribute('disabled')).toBeFalse();
+        expect(el().querySelector('#starting-msg')).toBeNull();
+    }));
 });
