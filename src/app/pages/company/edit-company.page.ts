@@ -1,22 +1,22 @@
-import {Component, OnInit} from '@angular/core';
-import {FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators} from '@angular/forms';
-import {InputTextModule} from 'primeng/inputtext';
-import {ButtonModule} from 'primeng/button';
-import {CardModule} from 'primeng/card';
-import {ToastModule} from 'primeng/toast';
-import {NgFor, NgIf} from '@angular/common';
-import {ActivatedRoute, Router, RouterLink} from '@angular/router';
-import {CompanyService} from '@/pages/company/company.service';
-import {InputMask} from 'primeng/inputmask';
-import {ToggleSwitch} from 'primeng/toggleswitch';
-import {ConfirmDialog} from 'primeng/confirmdialog';
-import {ConfirmationService, MessageService} from 'primeng/api';
-import {UserService} from '@/pages/users/user.service';
-import {RoleEnum} from '@/types/role-enum';
-import {ServiceEnum} from '@/types/service-enum';
-import {BillingService} from '@/pages/billing/billing.service';
-import {FranchiseType} from '@/pages/billing/types';
-import {Tab, TabList, TabPanel, TabPanels, Tabs} from 'primeng/tabs';
+import { Component, OnInit } from '@angular/core';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { InputTextModule } from 'primeng/inputtext';
+import { ButtonModule } from 'primeng/button';
+import { CardModule } from 'primeng/card';
+import { ToastModule } from 'primeng/toast';
+import { NgFor, NgIf } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { CompanyService } from '@/pages/company/company.service';
+import { InputMask } from 'primeng/inputmask';
+import { ToggleSwitch } from 'primeng/toggleswitch';
+import { ConfirmDialog } from 'primeng/confirmdialog';
+import { ConfirmationService, MessageService } from 'primeng/api';
+import { UserService } from '@/pages/users/user.service';
+import { RoleEnum } from '@/types/role-enum';
+import { ServiceEnum } from '@/types/service-enum';
+import { BillingService } from '@/pages/billing/billing.service';
+import { FranchiseType } from '@/pages/billing/types';
+import { Tab, TabList, TabPanel, TabPanels, Tabs } from 'primeng/tabs';
 
 /**
  * @author Jefferson Alves Reis (jefaokpta)
@@ -174,7 +174,11 @@ import {Tab, TabList, TabPanel, TabPanels, Tabs} from 'primeng/tabs';
                                     formControlName="franchiseValue"
                                 />
                             </div>
-                            <ng-container *ngIf="isMinutos">
+                            <div *ngIf="isMinutos" class="field mb-4 flex items-center gap-2">
+                                <input id="unlimitedMinutes" type="checkbox" formControlName="unlimitedMinutes" />
+                                <label for="unlimitedMinutes">Ilimitado</label>
+                            </div>
+                            <ng-container *ngIf="isMinutos && !isUnlimited">
                                 <div class="field mb-4">
                                     <label for="franchiseMinutes" class="block mb-2">Minutos</label>
                                     <input
@@ -223,7 +227,9 @@ import {Tab, TabList, TabPanel, TabPanels, Tabs} from 'primeng/tabs';
                                 />
                             </div>
                             <div class="field mb-4">
-                                <label for="contractedExtensions" class="block mb-2">Ramais contratados (opcional)</label>
+                                <label for="contractedExtensions" class="block mb-2"
+                                    >Ramais contratados (opcional)</label
+                                >
                                 <input
                                     id="contractedExtensions"
                                     type="number"
@@ -233,12 +239,7 @@ import {Tab, TabList, TabPanel, TabPanels, Tabs} from 'primeng/tabs';
                                     formControlName="contractedExtensions"
                                 />
                             </div>
-                            <p-button
-                                type="submit"
-                                label="Salvar"
-                                icon="pi pi-save"
-                                [disabled]="pendingBilling"
-                            />
+                            <p-button type="submit" label="Salvar" icon="pi pi-save" [disabled]="pendingBilling" />
                         </form>
                     </p-tabpanel>
                 </p-tabpanels>
@@ -301,6 +302,10 @@ export class EditCompanyPage implements OnInit {
         return this.billingForm?.get('franchiseType')?.value === 'MINUTOS';
     }
 
+    get isUnlimited(): boolean {
+        return !!this.billingForm?.get('unlimitedMinutes')?.value;
+    }
+
     private loadBilling(companyId: string) {
         this.billingService
             .getCompanyBilling(companyId)
@@ -320,16 +325,22 @@ export class EditCompanyPage implements OnInit {
         this.pendingBilling = true;
         const v = this.billingForm.value;
         const minutos = v.franchiseType === 'MINUTOS';
+        const ilimitado = minutos && !!v.unlimitedMinutes;
+        // minutos e tarifa só valem para MINUTOS limitado
+        const usaMinutos = minutos && !ilimitado;
         this.billingService
             .saveCompanyBilling(this.companyId?.value, {
                 franchiseType: v.franchiseType,
                 franchiseValue: Number(v.franchiseValue) || 0,
-                franchiseMinutes: minutos ? Number(v.franchiseMinutes) || 0 : 0,
-                exceedingMinuteRate: minutos ? Number(v.exceedingMinuteRate) || 0 : 0,
+                franchiseMinutes: usaMinutos ? Number(v.franchiseMinutes) || 0 : 0,
+                exceedingMinuteRate: usaMinutos ? Number(v.exceedingMinuteRate) || 0 : 0,
+                unlimitedMinutes: ilimitado,
                 franchise0800: Number(v.franchise0800) || 0,
                 franchise4000: Number(v.franchise4000) || 0,
                 contractedExtensions:
-                    v.contractedExtensions === null || v.contractedExtensions === '' ? null : Number(v.contractedExtensions)
+                    v.contractedExtensions === null || v.contractedExtensions === ''
+                        ? null
+                        : Number(v.contractedExtensions)
             })
             .then(() => this.messageService.add({ severity: 'success', summary: 'Franquia salva', life: 5_000 }))
             .catch((err) =>
@@ -351,7 +362,8 @@ export class EditCompanyPage implements OnInit {
             exceedingMinuteRate: [0],
             franchise0800: [0],
             franchise4000: [0],
-            contractedExtensions: [null as number | null]
+            contractedExtensions: [null as number | null],
+            unlimitedMinutes: [false]
         });
         this.form = this.fb.group({
             id: ['', [Validators.required]],

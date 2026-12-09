@@ -31,7 +31,8 @@ describe('BillingService', () => {
         franchiseMinutes: 500,
         exceedingMinuteRate: 0.1,
         franchise0800: 10,
-        franchise4000: 5
+        franchise4000: 5,
+        unlimitedMinutes: false
     };
     const omie = {
         codServicoConsumo: 1,
