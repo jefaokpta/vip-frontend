@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgIf } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService, PrimeTemplate } from 'primeng/api';
 import { Button } from 'primeng/button';
@@ -14,7 +14,7 @@ import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/
 @Component({
     selector: 'app-billing-runs-page',
     standalone: true,
-    imports: [Button, Card, ConfirmDialog, DatePipe, PrimeTemplate, RouterLink, TableModule, Toast],
+    imports: [Button, Card, ConfirmDialog, DatePipe, NgIf, PrimeTemplate, RouterLink, TableModule, Toast],
     providers: [ConfirmationService, MessageService],
     template: `
         <p-card>
@@ -28,7 +28,8 @@ import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/
                             id="btn-executar"
                             icon="pi pi-play"
                             label="Executar faturamento"
-                            [disabled]="active"
+                            [disabled]="active || !!starting"
+                            [loading]="starting === 'REAL'"
                             (onClick)="confirmStart()"
                         />
                         <p-button
@@ -36,13 +37,25 @@ import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/
                             icon="pi pi-eye"
                             label="Simular"
                             severity="secondary"
-                            [disabled]="active"
+                            [disabled]="active || !!starting"
+                            [loading]="starting === 'SIMULACAO'"
                             (onClick)="start('SIMULACAO')"
                         />
                         <p-button icon="pi pi-cog" label="Configuração Omie" outlined routerLink="omie-config" />
                     </div>
                 </div>
             </ng-template>
+            <div
+                *ngIf="starting"
+                id="starting-msg"
+                class="flex items-center gap-2 mb-4 p-3 rounded border border-primary text-primary"
+            >
+                <i class="pi pi-spin pi-spinner"></i>
+                <span>
+                    {{ starting === 'REAL' ? 'Iniciando faturamento' : 'Iniciando simulação' }}: buscando os contratos
+                    na Omie, isso pode levar alguns minutos. Não feche nem clique de novo.
+                </span>
+            </div>
 
             <p-table [value]="runs" [paginator]="true" [rows]="15" stripedRows [tableStyle]="{ 'min-width': '40rem' }">
                 <ng-template pTemplate="header">
@@ -111,6 +124,8 @@ import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/
 export class BillingRunsPage implements OnInit, OnDestroy {
     runs: BillingRunSummary[] = [];
     active = false;
+    /** Modo da execução sendo iniciada; a Omie demora para responder e a tela precisa mostrar que está trabalhando. */
+    starting: BillingMode | null = null;
     private loading = false;
     private loadFailed = false;
     private timer: ReturnType<typeof setInterval> | null = null;
@@ -171,10 +186,15 @@ export class BillingRunsPage implements OnInit, OnDestroy {
     }
 
     start(mode: BillingMode): Promise<void> {
+        if (this.starting) {
+            return Promise.resolve();
+        }
+        this.starting = mode;
         return this.billingService
             .startRun(mode)
             .then(() => this.load())
-            .catch((err) => this.error(err, 'Não foi possível iniciar a execução'));
+            .catch((err) => this.error(err, 'Não foi possível iniciar a execução'))
+            .finally(() => (this.starting = null));
     }
 
     resume(run: BillingRunSummary): Promise<void> {
