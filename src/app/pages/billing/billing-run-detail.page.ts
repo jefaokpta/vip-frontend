@@ -1,14 +1,14 @@
-import {Component, OnDestroy, OnInit} from '@angular/core';
-import {CurrencyPipe, DatePipe, JsonPipe} from '@angular/common';
-import {ActivatedRoute, RouterLink} from '@angular/router';
-import {MessageService, PrimeTemplate} from 'primeng/api';
-import {Button} from 'primeng/button';
-import {Card} from 'primeng/card';
-import {TableModule} from 'primeng/table';
-import {Toast} from 'primeng/toast';
-import {BillingService} from '@/pages/billing/billing.service';
-import {BillingRunClient, BillingRunDetail, BillingRunSummary} from '@/pages/billing/types';
-import {inclusivePeriodEnd, POLLING_MS, processedCount} from '@/pages/billing/billing.utils';
+import { Component, OnDestroy, OnInit } from '@angular/core';
+import { CurrencyPipe, DatePipe, JsonPipe } from '@angular/common';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { MessageService, PrimeTemplate } from 'primeng/api';
+import { Button } from 'primeng/button';
+import { Card } from 'primeng/card';
+import { TableModule } from 'primeng/table';
+import { Toast } from 'primeng/toast';
+import { BillingService } from '@/pages/billing/billing.service';
+import { BillingRunClient, BillingRunDetail, BillingRunSummary, CalcJson } from '@/pages/billing/types';
+import { inclusivePeriodEnd, POLLING_MS, processedCount } from '@/pages/billing/billing.utils';
 
 @Component({
     selector: 'app-billing-run-detail-page',
@@ -64,6 +64,9 @@ import {inclusivePeriodEnd, POLLING_MS, processedCount} from '@/pages/billing/bi
                                     <div>
                                         {{ itemName(item.codServico) }}:
                                         {{ item.value | currency: 'BRL' : 'symbol' : '1.2-2' }}
+                                        @if (item.codServico === minutesCode && minutesInfo(client.calc); as info) {
+                                            · <span class="minutes-info text-surface-500">{{ info }}</span>
+                                        }
                                     </div>
                                 }
                                 @for (stale of client.calc?.staleItems ?? []; track $index) {
@@ -128,6 +131,9 @@ export class BillingRunDetailPage implements OnInit, OnDestroy {
     private timer: ReturnType<typeof setInterval> | null = null;
     private readonly id: number;
     private itemNames = new Map<number, string>();
+    /** Código Omie do item de minutos: é nele que a tela mostra os minutos usados, para conferência. */
+    minutesCode: number | null = null;
+    private readonly minutesFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
 
     constructor(
         private readonly billingService: BillingService,
@@ -151,6 +157,7 @@ export class BillingRunDetailPage implements OnInit, OnDestroy {
         this.billingService
             .getOmieConfig()
             .then((config) => {
+                this.minutesCode = config.codServicoMinutos;
                 this.itemNames = new Map([
                     [config.codServicoConsumo, 'Franquia Consumo'],
                     [config.codServicoMinutos, 'Franquia Minutos'],
@@ -160,6 +167,21 @@ export class BillingRunDetailPage implements OnInit, OnDestroy {
                 ]);
             })
             .catch(() => {});
+    }
+
+    /** Minutos usados contra a franquia, para o financeiro conferir o valor do item de minutos. */
+    minutesInfo(calc: CalcJson | null): string | null {
+        if (calc?.minutes == null || calc.params?.franchiseType !== 'MINUTOS') {
+            return null;
+        }
+        const usados = `${this.minutesFormat.format(calc.minutes)} min usados`;
+        if (calc.params.unlimitedMinutes) {
+            return `${usados} (ilimitado)`;
+        }
+        const franquia = calc.params.franchiseMinutes;
+        const excedente = calc.minutes - franquia;
+        const texto = `${usados} de ${this.minutesFormat.format(franquia)}`;
+        return excedente > 0 ? `${texto} (+${this.minutesFormat.format(excedente)} excedentes)` : texto;
     }
 
     itemName(codServico: number): string {

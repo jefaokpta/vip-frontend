@@ -1,8 +1,8 @@
-import {ComponentFixture, fakeAsync, flushMicrotasks, TestBed} from '@angular/core/testing';
-import {ActivatedRoute, provideRouter} from '@angular/router';
-import {BillingRunDetailPage} from '@/pages/billing/billing-run-detail.page';
-import {BillingService} from '@/pages/billing/billing.service';
-import {BillingRunDetail} from '@/pages/billing/types';
+import { ComponentFixture, fakeAsync, flushMicrotasks, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, provideRouter } from '@angular/router';
+import { BillingRunDetailPage } from '@/pages/billing/billing-run-detail.page';
+import { BillingService } from '@/pages/billing/billing.service';
+import { BillingRunDetail } from '@/pages/billing/types';
 
 describe('BillingRunDetailPage', () => {
     let service: jasmine.SpyObj<BillingService>;
@@ -121,5 +121,42 @@ describe('BillingRunDetailPage', () => {
         expect(texto).toContain('Franquia Minutos');
         expect(texto).not.toContain('102/555');
         expect(texto).toContain('Serviço 999');
+    }));
+
+    const minutosCalc = (minutes: number, params: object) => ({
+        params: { franchiseType: 'MINUTOS', ...params } as any,
+        costByClass: {},
+        secondsByClass: {},
+        minutes,
+        cost0800: 0,
+        cost4000: 0,
+        unclassifiedLegs: 0,
+        items: [
+            { codServico: 102, codItem: 555, rawValue: 110, value: 110 },
+            { codServico: 105, codItem: 556, rawValue: 5, value: 5 }
+        ],
+        staleItems: []
+    });
+
+    const minutosTexto = (): string =>
+        (fixture.nativeElement.querySelector('.minutes-info')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+    it('mostra minutos usados, franquia e excedente no item de minutos', fakeAsync(() => {
+        const calc = minutosCalc(1100, { franchiseMinutes: 1000, unlimitedMinutes: false });
+        build(false, { ...detail, clients: [{ ...detail.clients[0], status: 'SIMULADO', calc }] });
+        expect(minutosTexto()).toBe('1.100 min usados de 1.000 (+100 excedentes)');
+        expect(fixture.nativeElement.querySelectorAll('.minutes-info').length).toBe(1);
+    }));
+
+    it('dentro da franquia nao mostra excedente', fakeAsync(() => {
+        const calc = minutosCalc(833.3333, { franchiseMinutes: 1000, unlimitedMinutes: false });
+        build(false, { ...detail, clients: [{ ...detail.clients[0], status: 'SIMULADO', calc }] });
+        expect(minutosTexto()).toBe('833,33 min usados de 1.000');
+    }));
+
+    it('franquia ilimitada mostra so os minutos usados', fakeAsync(() => {
+        const calc = minutosCalc(10000, { franchiseMinutes: 0, unlimitedMinutes: true });
+        build(false, { ...detail, clients: [{ ...detail.clients[0], status: 'SIMULADO', calc }] });
+        expect(minutosTexto()).toBe('10.000 min usados (ilimitado)');
     }));
 });
