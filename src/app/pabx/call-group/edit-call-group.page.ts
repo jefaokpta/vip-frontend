@@ -207,7 +207,10 @@ export class EditCallGroupPage implements OnInit {
                     groupTimeout: group.groupTimeout,
                     callGroupSoundId: group.callGroupSoundId
                 });
-                this.selectedPeers = group.peerIds.map((id) => peers.find((p) => p.id === id)!);
+                // Ignora ids de ramais que não existem mais (ex.: ramal excluído), senão o PickList quebra com undefined.
+                this.selectedPeers = group.peerIds
+                    .map((id) => peers.find((p) => p.id === id))
+                    .filter((p): p is Peer => p !== undefined);
                 this.availablePeers = peers.filter((p) => !group.peerIds.includes(p.id)).sort(byPeer);
             })
             .catch(() => (this.loadError = true));
