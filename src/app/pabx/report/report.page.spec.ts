@@ -1,9 +1,10 @@
-import {TestBed} from '@angular/core/testing';
-import {ReportPage} from '@/pabx/report/report.page';
-import {ReportService} from '@/pabx/report/report.service';
-import {AccountCodeService} from '@/pabx/accountcode/account-code.service';
-import {ReportStateService} from '@/pabx/report/report-state.service';
-import {Cdr} from '@/pabx/types/cdr';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { ReportPage } from '@/pabx/report/report.page';
+import { ReportService } from '@/pabx/report/report.service';
+import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
+import { ReportStateService } from '@/pabx/report/report-state.service';
+import { Cdr } from '@/pabx/types/cdr';
 
 describe('ReportPage', () => {
     let reportServiceSpy: jasmine.SpyObj<ReportService>;
@@ -23,7 +24,8 @@ describe('ReportPage', () => {
             imports: [ReportPage],
             providers: [
                 { provide: ReportService, useValue: reportServiceSpy },
-                { provide: AccountCodeService, useValue: accountCodeServiceSpy }
+                { provide: AccountCodeService, useValue: accountCodeServiceSpy },
+                provideRouter([])
             ]
         });
     });
@@ -70,5 +72,52 @@ describe('ReportPage', () => {
 
         expect(page.isSingleDay()).toBeFalse();
         expect(page.chartTitle()).toBe('Chamadas por Dia');
+    });
+    it('botão Exportar CSV desabilitado sem linhas', async () => {
+        reportServiceSpy.findToday.and.resolveTo([]);
+        const fixture = TestBed.createComponent(ReportPage);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const button: HTMLButtonElement = fixture.nativeElement.querySelector('[data-testid="export-csv"] button');
+        expect(button.disabled).toBeTrue();
+    });
+
+    it('exporta só linhas filtradas pela pesquisa', async () => {
+        const base = {
+            disposition: 'ANSWERED',
+            userfield: 'INBOUND',
+            startTime: new Date(),
+            billableSeconds: 1,
+            cost: 0
+        };
+        reportServiceSpy.findToday.and.resolveTo([
+            { ...base, id: 1, src: '9001', destination: '111' } as Cdr,
+            { ...base, id: 2, src: '9002', destination: '222' } as Cdr
+        ]);
+        const fixture = TestBed.createComponent(ReportPage);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const page = fixture.componentInstance;
+        page.dt.filterGlobal('222', 'contains');
+        await new Promise((resolve) => setTimeout(resolve, page.dt.filterDelay + 50));
+        fixture.detectChanges();
+
+        let blob: Blob | undefined;
+        spyOn(URL, 'createObjectURL').and.callFake((b: Blob | MediaSource) => {
+            blob = b as Blob;
+            return 'blob:fake';
+        });
+        spyOn(URL, 'revokeObjectURL');
+        spyOn(HTMLAnchorElement.prototype, 'click');
+
+        page.exportCsv();
+
+        const text = await blob!.text();
+        expect(text).toContain(';222;');
+        expect(text).not.toContain(';111;');
     });
 });

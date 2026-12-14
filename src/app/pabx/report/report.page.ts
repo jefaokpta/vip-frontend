@@ -3,28 +3,38 @@
  * @email jefaokpta@hotmail.com
  */
 
-import {AfterViewInit, Component, computed, effect, inject, OnDestroy, OnInit, signal, ViewChild} from '@angular/core';
-import {Table, TableModule} from 'primeng/table';
-import {MessageService} from 'primeng/api';
-import {Card} from 'primeng/card';
-import {ProgressSpinner} from 'primeng/progressspinner';
-import {Toast} from 'primeng/toast';
-import {CurrencyPipe} from '@angular/common';
-import {FormsModule} from '@angular/forms';
-import {DatePicker} from 'primeng/datepicker';
-import {Select} from 'primeng/select';
-import {ChartModule} from 'primeng/chart';
-import {Tag} from 'primeng/tag';
-import {Button} from 'primeng/button';
-import {IconField} from 'primeng/iconfield';
-import {InputIcon} from 'primeng/inputicon';
-import {InputText} from 'primeng/inputtext';
-import {Tooltip} from 'primeng/tooltip';
-import {RouterLink} from '@angular/router';
-import {debounceTime, Subscription} from 'rxjs';
-import {Cdr} from '@/pabx/types/cdr';
-import {ReportService} from '@/pabx/report/report.service';
-import {ReportStateService} from '@/pabx/report/report-state.service';
+import {
+    AfterViewInit,
+    Component,
+    computed,
+    effect,
+    inject,
+    OnDestroy,
+    OnInit,
+    signal,
+    ViewChild
+} from '@angular/core';
+import { Table, TableModule } from 'primeng/table';
+import { MessageService } from 'primeng/api';
+import { Card } from 'primeng/card';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Toast } from 'primeng/toast';
+import { CurrencyPipe } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { DatePicker } from 'primeng/datepicker';
+import { Select } from 'primeng/select';
+import { ChartModule } from 'primeng/chart';
+import { Tag } from 'primeng/tag';
+import { Button } from 'primeng/button';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
+import { InputText } from 'primeng/inputtext';
+import { Tooltip } from 'primeng/tooltip';
+import { RouterLink } from '@angular/router';
+import { debounceTime, Subscription } from 'rxjs';
+import { Cdr } from '@/pabx/types/cdr';
+import { ReportService } from '@/pabx/report/report.service';
+import { ReportStateService } from '@/pabx/report/report-state.service';
 import {
     costCenterLabel,
     dispositionSeverity,
@@ -37,9 +47,10 @@ import {
     avgDurationSeconds as calcAvgDuration,
     totalTalkSeconds as calcTalk
 } from '@/pabx/report/cdr-stats';
-import {buildCallsChart, ChartBucket, dailyBuckets, hourlyBuckets} from '@/pabx/report/cdr-chart';
-import {LayoutService} from '@/layout/service/layout.service';
-import {AccountCodeService} from '@/pabx/accountcode/account-code.service';
+import { buildCallsChart, ChartBucket, dailyBuckets, hourlyBuckets } from '@/pabx/report/cdr-chart';
+import { buildReportCsv, reportCsvFileName } from '@/pabx/report/report-csv';
+import { LayoutService } from '@/layout/service/layout.service';
+import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
 
 interface StatusOption {
     label: string;
@@ -162,7 +173,15 @@ interface StatusOption {
             </div>
 
             <!-- Search -->
-            <div class="flex justify-end mb-2">
+            <div class="flex justify-end gap-2 mb-2">
+                <p-button
+                    data-testid="export-csv"
+                    label="Exportar CSV"
+                    icon="pi pi-download"
+                    outlined
+                    [disabled]="!canExport()"
+                    (onClick)="exportCsv()"
+                />
                 <p-iconfield>
                     <p-inputicon class="pi pi-search" />
                     <input
@@ -295,8 +314,7 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
         const costCenter = this.costCenterFilter();
         return this.cdrs().filter(
             (c) =>
-                (!status || c.disposition === status) &&
-                (costCenter === null || (c.accountCode ?? '') === costCenter)
+                (!status || c.disposition === status) && (costCenter === null || (c.accountCode ?? '') === costCenter)
         );
     });
 
@@ -368,6 +386,22 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
             costCenter: costCenterLabel(cdr.accountCode, labelsByCode)
         }));
     });
+
+    readonly canExport = computed(() => this.tableRows().length > 0);
+
+    exportCsv(): void {
+        const rows = this.dt?.filteredValue ?? this.dt?.value ?? this.tableRows();
+        const [rangeStart, rangeEnd] = this.dateRange();
+        const start = rangeStart ?? new Date();
+        const end = rangeEnd ?? start;
+        const blob = new Blob([buildReportCsv(rows)], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = reportCsvFileName(start, end);
+        link.click();
+        URL.revokeObjectURL(url);
+    }
 
     constructor(
         private readonly reportService: ReportService,
