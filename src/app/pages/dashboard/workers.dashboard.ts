@@ -1,6 +1,7 @@
-import { Component, HostListener, OnDestroy, OnInit, signal } from '@angular/core';
-import { WorkersDashboardService } from '@/pages/dashboard/workers-dashboard.service';
-import { WorkersOverview } from '@/pabx/types/workers-overview';
+import {Component, HostListener, OnDestroy, OnInit, signal} from '@angular/core';
+import {WorkersDashboardService} from '@/pages/dashboard/workers-dashboard.service';
+import {WorkersOverview} from '@/pabx/types/workers-overview';
+import {CompanyService} from '@/pages/company/company.service';
 
 const TICK_MS = 1000;
 const TICKS_PER_REFRESH = 3;
@@ -53,7 +54,7 @@ const TICKS_PER_REFRESH = 3;
                                 <ul class="flex flex-col gap-1 text-sm">
                                     @for (company of worker.companies; track company.companyId) {
                                         <li class="flex justify-between">
-                                            <span>Empresa {{ company.companyId }}</span>
+                                            <span>{{ companyName(company.companyId) }}</span>
                                             <span class="font-semibold">{{ company.channels }}</span>
                                         </li>
                                     }
@@ -77,10 +78,15 @@ export class WorkersDashboard implements OnInit, OnDestroy {
     private ticker?: ReturnType<typeof setInterval>;
     private ticks = 0;
     private loading = false;
+    private readonly companyNames = signal<Map<string, string>>(new Map());
 
-    constructor(private readonly service: WorkersDashboardService) {}
+    constructor(
+        private readonly service: WorkersDashboardService,
+        private readonly companyService: CompanyService
+    ) {}
 
     ngOnInit(): void {
+        this.loadCompanyNames();
         this.refresh();
         this.ticker = setInterval(() => this.onTick(), TICK_MS);
     }
@@ -99,6 +105,20 @@ export class WorkersDashboard implements OnInit, OnDestroy {
     percent(channels: number): number {
         const total = this.overview().totalChannels;
         return total === 0 ? 0 : Math.round((channels * 100) / total);
+    }
+
+    companyName(companyId: string): string {
+        const name = this.companyNames().get(companyId);
+        return name ? `${companyId} - ${name}` : `Empresa ${companyId}`;
+    }
+
+    private async loadCompanyNames(): Promise<void> {
+        try {
+            const companies = await this.companyService.findAll();
+            this.companyNames.set(new Map(companies.map((company) => [company.companyId, company.name])));
+        } catch {
+            // sem nomes, o painel mostra o id da empresa
+        }
     }
 
     private onTick(): void {

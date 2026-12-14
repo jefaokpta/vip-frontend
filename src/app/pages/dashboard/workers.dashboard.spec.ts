@@ -1,10 +1,13 @@
-import { ComponentFixture, fakeAsync, flushMicrotasks, TestBed, tick } from '@angular/core/testing';
-import { WorkersDashboard } from '@/pages/dashboard/workers.dashboard';
-import { WorkersDashboardService } from '@/pages/dashboard/workers-dashboard.service';
-import { WorkersOverview } from '@/pabx/types/workers-overview';
+import {ComponentFixture, fakeAsync, flushMicrotasks, TestBed, tick} from '@angular/core/testing';
+import {WorkersDashboard} from '@/pages/dashboard/workers.dashboard';
+import {WorkersDashboardService} from '@/pages/dashboard/workers-dashboard.service';
+import {WorkersOverview} from '@/pabx/types/workers-overview';
+import {CompanyService} from '@/pages/company/company.service';
+import {Company} from '@/types/company';
 
 describe('WorkersDashboard', () => {
     let serviceSpy: jasmine.SpyObj<WorkersDashboardService>;
+    let companySpy: jasmine.SpyObj<CompanyService>;
 
     const overview: WorkersOverview = {
         totalChannels: 5,
@@ -23,9 +26,14 @@ describe('WorkersDashboard', () => {
     function setup(): ComponentFixture<WorkersDashboard> {
         serviceSpy = jasmine.createSpyObj('WorkersDashboardService', ['getOverview']);
         serviceSpy.getOverview.and.resolveTo(overview);
+        companySpy = jasmine.createSpyObj('CompanyService', ['findAll']);
+        companySpy.findAll.and.resolveTo([{ companyId: '100002', name: 'Acme Telecom' } as Company]);
         TestBed.configureTestingModule({
             imports: [WorkersDashboard],
-            providers: [{ provide: WorkersDashboardService, useValue: serviceSpy }]
+            providers: [
+                { provide: WorkersDashboardService, useValue: serviceSpy },
+                { provide: CompanyService, useValue: companySpy }
+            ]
         });
         return TestBed.createComponent(WorkersDashboard);
     }
@@ -40,7 +48,20 @@ describe('WorkersDashboard', () => {
         expect(fixture.nativeElement.querySelector('[data-testid="total-channels"]').textContent.trim()).toBe('5');
         expect(fixture.nativeElement.querySelector('[data-testid="worker-channels"]').textContent.trim()).toBe('5');
         expect(text).toContain('WORKER1');
-        expect(text.indexOf('100002')).toBeLessThan(text.indexOf('100001'));
+        expect(text.indexOf('Acme Telecom')).toBeLessThan(text.indexOf('100001'));
+        fixture.destroy();
+    }));
+
+    it('mostra o nome da empresa e cai para o id quando nao encontra', fakeAsync(() => {
+        const fixture = setup();
+        fixture.detectChanges();
+        flushMicrotasks();
+        fixture.detectChanges();
+
+        const text: string = fixture.nativeElement.textContent;
+        expect(text).toContain('100002 - Acme Telecom');
+        expect(text).not.toContain('Empresa 100002');
+        expect(text).toContain('Empresa 100001');
         fixture.destroy();
     }));
 

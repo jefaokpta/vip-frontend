@@ -9,6 +9,7 @@ export interface CompanyBilling {
     exceedingMinuteRate: number;
     franchise0800: number;
     franchise4000: number;
+    contractedExtensions?: number | null;
 }
 
 export type CompanyBillingDTO = Omit<CompanyBilling, 'companyId'>;
