@@ -117,7 +117,7 @@ describe('ReportPage', () => {
         page.exportCsv();
 
         const text = await blob!.text();
-        expect(text).toContain(';222;');
-        expect(text).not.toContain(';111;');
+        expect(text).toContain(';"=""222""";');
+        expect(text).not.toContain('""111""');
     });
 });

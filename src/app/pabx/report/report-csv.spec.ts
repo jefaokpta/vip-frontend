@@ -23,7 +23,31 @@ describe('report-csv', () => {
 
     it('formata linha', () => {
         const lines = buildReportCsv([row()]).split('\r\n');
-        expect(lines[1]).toBe('14/12/2026 09:05:03;1001;11999990000;Saída;Atendida;Vendas;65;00:01:05;0,35');
+        expect(lines[1]).toBe(
+            '14/12/2026 09:05:03;"=""1001""";"=""11999990000""";Saída;Atendida;Vendas;65;00:01:05;0,35'
+        );
+    });
+
+    it('telefones viram texto no Excel (zero à esquerda e +55 preservados)', () => {
+        const line = buildReportCsv([row({ displaySrc: '08001234567', destination: '+5511999990000' })]).split(
+            '\r\n'
+        )[1];
+        expect(line).toContain(';"=""08001234567""";"=""+5511999990000""";');
+    });
+
+    it('neutraliza fórmula em campo de texto', () => {
+        expect(buildReportCsv([row({ costCenter: '=HYPERLINK("x")' })])).toContain(`;"'=HYPERLINK(""x"")";`);
+        expect(buildReportCsv([row({ costCenter: '@SUM(A1)' })])).toContain(";'@SUM(A1);");
+        expect(buildReportCsv([row({ costCenter: '-1+2' })])).toContain(";'-1+2;");
+    });
+
+    it('placeholder "-" de sem centro de custo sai intacto', () => {
+        expect(buildReportCsv([row({ costCenter: '-' })])).toContain(';Atendida;-;');
+    });
+
+    it('fórmula em telefone fica presa dentro do texto', () => {
+        const line = buildReportCsv([row({ displaySrc: '=cmd|"x"' })]).split('\r\n')[1];
+        expect(line).toContain(';"=""=cmd|""""x""""""";');
     });
 
     it('INBOUND vira Entrada', () => {
