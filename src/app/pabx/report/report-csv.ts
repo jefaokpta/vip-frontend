@@ -29,10 +29,6 @@ const HEADER = [
     'Custo'
 ];
 
-class ExcelText {
-    constructor(readonly value: string | null | undefined) {}
-}
-
 function quote(text: string): string {
     return /[;"\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
@@ -43,17 +39,12 @@ function escapeField(value: unknown): string {
     return quote(text !== '-' && /^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
 }
 
-/** Telefone como literal de texto ="..." para o Excel não perder zero à esquerda, '+' ou dígitos. */
-function excelText(value: string | null | undefined): string {
-    return quote(`="${(value ?? '').replace(/"/g, '""')}"`);
-}
-
 export function buildReportCsv(rows: ReportCsvRow[]): string {
     const lines = rows.map((r) =>
         [
             formatDate(r.startTime),
-            new ExcelText(r.displaySrc),
-            new ExcelText(r.destination),
+            r.displaySrc,
+            r.destination,
             r.userfield === 'OUTBOUND' ? 'Saída' : 'Entrada',
             dispositionTranslate(r.disposition),
             r.costCenter,
@@ -63,7 +54,7 @@ export function buildReportCsv(rows: ReportCsvRow[]): string {
                 .replace(/,/g, '')
                 .replace('.', ',')
         ]
-            .map((field) => (field instanceof ExcelText ? excelText(field.value) : escapeField(field)))
+            .map(escapeField)
             .join(';')
     );
     return '﻿' + [HEADER.join(';'), ...lines].map((l) => l + '\r\n').join('');
