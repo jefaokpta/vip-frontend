@@ -161,9 +161,7 @@ const PERIOD_DAYS = 30;
                             Duração
                             <p-sortIcon field="billableSeconds"></p-sortIcon>
                         </th>
-                        @if (hasIa) {
-                            <th class="text-center">Análise</th>
-                        }
+                        <th class="text-center">Análise</th>
                         <th>Ações</th>
                     </tr>
                 </ng-template>
@@ -190,20 +188,18 @@ const PERIOD_DAYS = 30;
                         </td>
                         <td>{{ cdr.costCenter }}</td>
                         <td>{{ formatDuration(cdr.billableSeconds) }}</td>
-                        @if (hasIa) {
-                            <td class="text-center">
-                                @if (analysisFor(cdr.uniqueId); as analysis) {
-                                    <i
-                                        [class]="analysis.icon"
-                                        style="font-size: 1.2rem"
-                                        [pTooltip]="analysis.label"
-                                        tooltipPosition="left"
-                                        [attr.aria-label]="analysis.label"
-                                        role="img"
-                                    ></i>
-                                }
-                            </td>
-                        }
+                        <td class="text-center">
+                            @if (analysisFor(cdr.uniqueId); as analysis) {
+                                <i
+                                    [class]="analysis.icon"
+                                    style="font-size: 1.2rem"
+                                    [pTooltip]="analysis.label"
+                                    tooltipPosition="left"
+                                    [attr.aria-label]="analysis.label"
+                                    role="img"
+                                ></i>
+                            }
+                        </td>
                         <td>
                             <p-button
                                 icon="pi pi-search"
@@ -220,7 +216,7 @@ const PERIOD_DAYS = 30;
 
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td [attr.colspan]="hasIa ? 8 : 7">
+                        <td colspan="8">
                             @if (loading()) {
                                 <div class="flex justify-center p-4">
                                     <p-progress-spinner [style]="{ width: '2rem', height: '2rem' }" />
@@ -247,7 +243,7 @@ export class MyCallsDashboard implements OnInit, AfterViewInit, OnDestroy {
     private readonly userService = inject(UserService);
     private readonly injector = inject(Injector);
 
-    /** A coluna Análise só aparece para empresas com o módulo de IA. */
+    /** Sem o módulo de IA, a coluna Análise mostra "Sem análise" em todas as chamadas e o vip-ia não é consultado. */
     readonly hasIa = this.userService.hasService(ServiceEnum.IA);
     /**
      * Estado da análise por uniqueId, só das chamadas já vistas na tabela. Fica fora das linhas da tabela de propósito:
@@ -345,8 +341,9 @@ export class MyCallsDashboard implements OnInit, AfterViewInit, OnDestroy {
         }
     }
 
-    /** Ícone da coluna Análise; sem ícone enquanto o estado daquela chamada não foi buscado. */
+    /** Ícone da coluna Análise; sem ícone enquanto o estado daquela chamada não foi buscado (só com IA). */
     analysisFor(uniqueId: string): AnalysisIcon | null {
+        if (!this.hasIa) return analysisIcon('NONE');
         const state = this.analysisByCdr().get(uniqueId);
         return state ? analysisIcon(state) : null;
     }

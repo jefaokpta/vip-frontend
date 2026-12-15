@@ -21,7 +21,7 @@ Relatório de chamadas (CDRs) com filtros, gráfico por hora/dia e detalhe da ch
 - Intervalo de datas: no máximo 2 meses a partir da data inicial, limitado a hoje; o fim do intervalo é ajustado para 23:59:59.999; trocar o intervalo limpa os filtros de status e centro de custo.
 - `costCenterFilter`: `null` = todos, `''` = chamadas sem centro de custo.
 - Consultas de CDR usam timeout de 10 s; `start`/`end` vão como epoch em ms.
-- Transcrições aparecem embaixo de cada interação. A interação é casada com a transcrição pelo `recordName`, extraído do `recordingUrl` assinado (`recordings/{companyId}/{recordName}.mp3`), porque o CDR do manager não expõe o nome. Os falantes são numerados por gravação, e clicar no instante de um turno posiciona o `<audio>` daquela interação.
+- Transcrições aparecem embaixo de cada interação com gravação. Sem `ServiceEnum.IA` não há busca no vip-ia, e cada interação mostra "Transcrição indisponível". A interação é casada com a transcrição pelo `recordName`, extraído do `recordingUrl` assinado (`recordings/{companyId}/{recordName}.mp3`), porque o CDR do manager não expõe o nome. Os falantes são numerados por gravação, e clicar no instante de um turno posiciona o `<audio>` daquela interação.
 - `ReportDetailPage` volta para `/pabx/call-report` quando aberta com `?from=call-report`.
 
 ## Side Effects

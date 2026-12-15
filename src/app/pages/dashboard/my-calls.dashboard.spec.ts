@@ -100,10 +100,25 @@ describe('MyCallsDashboard', () => {
             return fixture;
         }
 
-        it('sem o servico IA nao mostra a coluna nem consulta o vip-ia', async () => {
+        it('sem o servico IA mostra "Sem análise" em todas as chamadas sem consultar o vip-ia', async () => {
             const fixture = await render();
 
-            expect(fixture.nativeElement.textContent).not.toContain('Análise');
+            expect(fixture.nativeElement.textContent).toContain('Análise');
+            const labels = [...fixture.nativeElement.querySelectorAll('i[role="img"]')].map((i: Element) =>
+                i.getAttribute('aria-label')
+            );
+            expect(labels.length).toBe(30);
+            expect(labels.every((l) => l === 'Sem análise')).toBeTrue();
+            expect(transcriptionServiceSpy.findStatuses).not.toHaveBeenCalled();
+        });
+
+        it('sem o servico IA trocar de pagina tambem nao consulta o vip-ia', async () => {
+            const fixture = await render();
+
+            fixture.componentInstance.dt.first = 30;
+            fixture.componentInstance.loadVisibleAnalysis();
+            await nextTick();
+
             expect(transcriptionServiceSpy.findStatuses).not.toHaveBeenCalled();
         });
 

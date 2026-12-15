@@ -163,13 +163,12 @@ import { recordNameFromUrl, transcriptionsByRecord } from '@/pabx/report/transcr
                                     [src]="interaction.recordingUrl"
                                     style="height: 2.25rem"
                                 ></audio>
-                                @if (hasIa) {
-                                    <app-transcription-timeline
-                                        [transcription]="transcriptionFor(interaction.recordingUrl)"
-                                        [loading]="loadingTranscriptions"
-                                        (seek)="player.currentTime = $event; player.play()"
-                                    />
-                                }
+                                <!-- sem o módulo de IA não há busca: a timeline mostra "Transcrição indisponível" -->
+                                <app-transcription-timeline
+                                    [transcription]="transcriptionFor(interaction.recordingUrl)"
+                                    [loading]="loadingTranscriptions"
+                                    (seek)="player.currentTime = $event; player.play()"
+                                />
                             } @else {
                                 <span class="text-sm text-gray-400">Sem gravação</span>
                             }

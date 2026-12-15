@@ -95,6 +95,19 @@ describe('ReportDetailPage', () => {
         expect(transcriptionServiceSpy.findByCdr).not.toHaveBeenCalled();
     });
 
+    it('sem o servico IA mostra "Transcrição indisponível" na interacao', async () => {
+        const fixture = setup([ServiceEnum.PABX]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Transcrição indisponível');
+        expect(text).not.toContain('Carregando transcrição...');
+        expect(text).not.toContain('Ver transcrição');
+        expect(transcriptionServiceSpy.findByCdr).not.toHaveBeenCalled();
+    });
+
     it('com o servico IA busca a transcricao pelo uniqueId da cdr', async () => {
         const fixture = setup([ServiceEnum.IA]);
         await loadAndExpand(fixture);
