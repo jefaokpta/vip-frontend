@@ -89,6 +89,6 @@ describe('transcription-view', () => {
         expect(analysisIcon('DONE').icon).toContain('pi-check-circle');
         expect(analysisIcon('IN_PROGRESS').icon).toContain('pi-clock');
         expect(analysisIcon('FAILED').icon).toContain('pi-times-circle');
-        expect(analysisIcon('NONE').label).toBe('Sem transcrição');
+        expect(analysisIcon('NONE').label).toBe('Sem análise');
     });
 });

@@ -126,10 +126,10 @@ describe('MyCallsDashboard', () => {
                 i.getAttribute('aria-label')
             );
             expect(labels.length).toBe(30);
-            expect(labels.filter((l) => l === 'Transcrição concluída').length).toBe(1);
-            expect(labels.filter((l) => l === 'Transcrição em andamento').length).toBe(1);
-            expect(labels.filter((l) => l === 'Falha na transcrição').length).toBe(1);
-            expect(labels.filter((l) => l === 'Sem transcrição').length).toBe(27);
+            expect(labels.filter((l) => l === 'Análise concluída').length).toBe(1);
+            expect(labels.filter((l) => l === 'Análise em andamento').length).toBe(1);
+            expect(labels.filter((l) => l === 'Falha na análise').length).toBe(1);
+            expect(labels.filter((l) => l === 'Sem análise').length).toBe(27);
         });
 
         it('ao trocar de pagina consulta as chamadas da nova pagina', async () => {

@@ -101,12 +101,12 @@ export interface AnalysisIcon {
 export function analysisIcon(state: CallAnalysisState): AnalysisIcon {
     switch (state) {
         case 'DONE':
-            return { icon: 'pi pi-check-circle text-green-500', label: 'Transcrição concluída' };
+            return { icon: 'pi pi-check-circle text-green-500', label: 'Análise concluída' };
         case 'IN_PROGRESS':
-            return { icon: 'pi pi-clock text-amber-500', label: 'Transcrição em andamento' };
+            return { icon: 'pi pi-clock text-amber-500', label: 'Análise em andamento' };
         case 'FAILED':
-            return { icon: 'pi pi-times-circle text-red-500', label: 'Falha na transcrição' };
+            return { icon: 'pi pi-times-circle text-red-500', label: 'Falha na análise' };
         case 'NONE':
-            return { icon: 'pi pi-minus-circle text-surface-400', label: 'Sem transcrição' };
+            return { icon: 'pi pi-minus-circle text-surface-400', label: 'Sem análise' };
     }
 }
