@@ -23,12 +23,24 @@ export interface TranscriptionUtterance {
     readonly content: string;
 }
 
+/** Resultado de um agente de IA sobre a transcrição. */
+export interface AgentRun {
+    readonly id: number;
+    readonly agentId: number;
+    readonly agentName: string;
+    readonly agentVersion: number;
+    readonly status: TranscriptionStatus;
+    readonly resultText: string | null;
+    readonly createdAt: string;
+}
+
 export interface Transcription {
     readonly summary: TranscriptionSummary;
     readonly transcript: string | null;
     readonly language: string | null;
     readonly model: string | null;
     readonly utterances: TranscriptionUtterance[];
+    readonly agentRuns: AgentRun[];
 }
 
 /** Status de uma gravação (`POST /transcriptions/statuses`), sem texto nem turnos. */

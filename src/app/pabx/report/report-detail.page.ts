@@ -28,13 +28,25 @@ import { UserService } from '@/pages/users/user.service';
 import { ServiceEnum } from '@/types/service-enum';
 import { Transcription } from '@/types/transcription';
 import { TranscriptionTimeline } from '@/pabx/report/transcription-timeline.component';
+import { AgentRunsComponent } from '@/pabx/report/agent-runs.component';
 import { recordNameFromUrl, transcriptionsByRecord } from '@/pabx/report/transcription-view';
 
 @Component({
     selector: 'app-report-detail-page',
     standalone: true,
     providers: [MessageService],
-    imports: [Card, Button, Tooltip, ProgressSpinner, Tag, Toast, CurrencyPipe, RouterLink, TranscriptionTimeline],
+    imports: [
+        Card,
+        Button,
+        Tooltip,
+        ProgressSpinner,
+        Tag,
+        Toast,
+        CurrencyPipe,
+        RouterLink,
+        TranscriptionTimeline,
+        AgentRunsComponent
+    ],
     template: `
         <p-card>
             <ng-template #title>
@@ -168,6 +180,9 @@ import { recordNameFromUrl, transcriptionsByRecord } from '@/pabx/report/transcr
                                     [transcription]="transcriptionFor(interaction.recordingUrl)"
                                     [loading]="loadingTranscriptions"
                                     (seek)="player.currentTime = $event; player.play()"
+                                />
+                                <app-agent-runs
+                                    [agentRuns]="transcriptionFor(interaction.recordingUrl)?.agentRuns ?? []"
                                 />
                             } @else {
                                 <span class="text-sm text-gray-400">Sem gravação</span>
