@@ -6,6 +6,8 @@ Relatório de chamadas (CDRs) com filtros, gráfico por hora/dia e detalhe da ch
 ## Interface
 - `ReportService` (`report.service.ts`): `findToday()` (via `findByDateRange` com o dia atual), `findMine()`, `findByDateRange(start, end)`, `findById(id): Promise<CdrDetail>`.
 - `TranscriptionService` (`transcription.service.ts`): `findByCdr(uniqueId): Promise<Transcription[]>` no backend de IA.
+- `TranscriptionTimeline` (`app-transcription-timeline`): `@Input() transcription`, `@Input() loading`, `@Output() seek(segundos)`; balões por turno, falante par à esquerda e ímpar à direita.
+- `transcription-view.ts`: `recordNameFromUrl`, `transcriptionsByRecord`, `speakerLabel`, `isRightSide`, `formatOffset`, `transcriptionStatusText`.
 - `ReportStateService` (`report-state.service.ts`): signals `dateRange`, `statusFilter`, `costCenterFilter`, `searchText`; `cdrs`, `loaded` (readonly); `setCdrs(cdrs)`, `reset()`.
 - `ReportPage` (`app-report-page`, rota `pabx/call-report`): `onDateSelect()`, `onClearDate()`.
 - `ReportDetailPage` (`app-report-detail-page`): rota `calls/:id` (em `app.routes.ts`; `pabx/call-report/detail/:id` redireciona para ela).
@@ -19,6 +21,7 @@ Relatório de chamadas (CDRs) com filtros, gráfico por hora/dia e detalhe da ch
 - Intervalo de datas: no máximo 2 meses a partir da data inicial, limitado a hoje; o fim do intervalo é ajustado para 23:59:59.999; trocar o intervalo limpa os filtros de status e centro de custo.
 - `costCenterFilter`: `null` = todos, `''` = chamadas sem centro de custo.
 - Consultas de CDR usam timeout de 10 s; `start`/`end` vão como epoch em ms.
+- Transcrições aparecem embaixo de cada interação. A interação é casada com a transcrição pelo `recordName`, extraído do `recordingUrl` assinado (`recordings/{companyId}/{recordName}.mp3`), porque o CDR do manager não expõe o nome. Os falantes são numerados por gravação, e clicar no instante de um turno posiciona o `<audio>` daquela interação.
 - `ReportDetailPage` volta para `/pabx/call-report` quando aberta com `?from=call-report`.
 
 ## Side Effects

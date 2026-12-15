@@ -1,13 +1,13 @@
-import {TestBed} from '@angular/core/testing';
-import {ActivatedRoute, convertToParamMap, provideRouter} from '@angular/router';
-import {ReportDetailPage} from '@/pabx/report/report-detail.page';
-import {ReportService} from '@/pabx/report/report.service';
-import {TranscriptionService} from '@/pabx/report/transcription.service';
-import {AccountCodeService} from '@/pabx/accountcode/account-code.service';
-import {UserService} from '@/pages/users/user.service';
-import {ServiceEnum} from '@/types/service-enum';
-import {CdrDetail} from '@/pabx/types/cdr-detail';
-import {Transcription} from '@/types/transcription';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ReportDetailPage } from '@/pabx/report/report-detail.page';
+import { ReportService } from '@/pabx/report/report.service';
+import { TranscriptionService } from '@/pabx/report/transcription.service';
+import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
+import { UserService } from '@/pages/users/user.service';
+import { ServiceEnum } from '@/types/service-enum';
+import { CdrDetail } from '@/pabx/types/cdr-detail';
+import { Transcription } from '@/types/transcription';
 
 describe('ReportDetailPage', () => {
     let reportServiceSpy: jasmine.SpyObj<ReportService>;
@@ -29,15 +29,27 @@ describe('ReportDetailPage', () => {
         destinationChannel: 'PJSIP/JPBX-1',
         accountCode: '1.00',
         cost: 1.0,
-        interactions: []
-    } as CdrDetail;
+        interactions: [
+            {
+                channelSrc: { uniqueId: '123.4', peer: '12', isLeader: false },
+                channelDst: null,
+                recordingUrl: 'https://s3.test/recordings/100023/rec-1.mp3?X-Amz-Signature=abc',
+                cost: null,
+                accountCode: null,
+                billableSeconds: null
+            }
+        ]
+    } as unknown as CdrDetail;
 
     const transcriptionFixture = {
-        summary: { id: 1, cdrUniqueId: '123.4', status: 'DONE' },
-        transcript: 'Olá, tudo bem?',
-        language: 'pt',
-        model: 'nova-3',
-        utterances: []
+        summary: { id: 1, cdrUniqueId: '123.4', recordName: 'rec-1', status: 'DONE' },
+        transcript: 'Olá, tudo bem? Tudo ótimo.',
+        language: 'por',
+        model: 'scribe_v3',
+        utterances: [
+            { speaker: 0, startSeconds: 1.2, endSeconds: 2.0, content: 'Olá, tudo bem?' },
+            { speaker: 1, startSeconds: 65, endSeconds: 66, content: 'Tudo ótimo.' }
+        ]
     } as unknown as Transcription;
 
     function setup(services: ServiceEnum[]) {
@@ -82,7 +94,61 @@ describe('ReportDetailPage', () => {
         fixture.detectChanges();
 
         expect(transcriptionServiceSpy.findByCdr).toHaveBeenCalledWith('123.4');
-        expect(fixture.nativeElement.textContent).toContain('Olá, tudo bem?');
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Olá, tudo bem?');
+        expect(text).toContain('Pessoa A');
+        expect(text).toContain('Pessoa B');
+        expect(text).toContain('1:05');
+    });
+
+    it('mostra o turno da direita para o falante impar', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const rows = fixture.nativeElement.querySelectorAll('app-transcription-timeline .flex.justify-end');
+        expect(rows.length).toBe(1);
+        expect(rows[0].textContent).toContain('Tudo ótimo.');
+    });
+
+    it('clicar no instante posiciona o player da interacao', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const audio: HTMLAudioElement = fixture.nativeElement.querySelector('audio');
+        spyOn(audio, 'play').and.resolveTo();
+        const buttons = fixture.nativeElement.querySelectorAll('app-transcription-timeline button');
+        buttons[1].click();
+
+        expect(audio.play).toHaveBeenCalled();
+    });
+
+    it('mostra o status quando a transcricao ainda nao terminou', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        transcriptionServiceSpy.findByCdr.and.resolveTo([
+            { ...transcriptionFixture, summary: { ...transcriptionFixture.summary, status: 'PENDING' } }
+        ]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).toContain('Transcrição na fila');
+    });
+
+    it('nao mostra transcricao de outra gravacao', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        transcriptionServiceSpy.findByCdr.and.resolveTo([
+            { ...transcriptionFixture, summary: { ...transcriptionFixture.summary, recordName: 'outra' } }
+        ]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).not.toContain('Olá, tudo bem?');
+        expect(fixture.nativeElement.textContent).toContain('Transcrição indisponível');
     });
 
     it('mostra "Transcrição indisponível" quando a lista vem vazia', async () => {
@@ -95,7 +161,7 @@ describe('ReportDetailPage', () => {
         expect(fixture.nativeElement.textContent).toContain('Transcrição indisponível');
     });
 
-    it('nao mostra "Transcrição indisponível" enquanto busca', async () => {
+    it('mostra carregando e nao "Transcrição indisponível" enquanto busca', async () => {
         const fixture = setup([ServiceEnum.IA]);
         transcriptionServiceSpy.findByCdr.and.returnValue(new Promise(() => {}));
         fixture.detectChanges();
@@ -103,6 +169,7 @@ describe('ReportDetailPage', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.textContent).not.toContain('Transcrição indisponível');
+        expect(fixture.nativeElement.textContent).toContain('Carregando transcrição...');
     });
 
     it('voltar vai para a home por padrao', () => {

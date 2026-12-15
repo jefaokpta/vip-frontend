@@ -1,0 +1,55 @@
+import {
+    formatOffset,
+    isRightSide,
+    recordNameFromUrl,
+    speakerLabel,
+    transcriptionStatusText,
+    transcriptionsByRecord
+} from '@/pabx/report/transcription-view';
+import { Transcription } from '@/types/transcription';
+
+describe('transcription-view', () => {
+    it('extrai o recordName da URL assinada do S3', () => {
+        const url =
+            'https://bucket.s3.amazonaws.com/recordings/100023/20261215-101500-abc.mp3?X-Amz-Signature=xyz&X-Amz-Expires=3600';
+        expect(recordNameFromUrl(url)).toBe('20261215-101500-abc');
+    });
+
+    it('decodifica caracteres escapados no nome', () => {
+        expect(recordNameFromUrl('https://h/recordings/1/a%2Bb.mp3?x=1')).toBe('a+b');
+    });
+
+    it('devolve null para URL ausente ou invalida', () => {
+        expect(recordNameFromUrl(null)).toBeNull();
+        expect(recordNameFromUrl('nao e url')).toBeNull();
+    });
+
+    it('indexa as transcricoes pelo recordName', () => {
+        const t = { summary: { recordName: 'rec-1' } } as unknown as Transcription;
+        expect(transcriptionsByRecord([t]).get('rec-1')).toBe(t);
+    });
+
+    it('nomeia os falantes por letra', () => {
+        expect(speakerLabel(0)).toBe('Pessoa A');
+        expect(speakerLabel(1)).toBe('Pessoa B');
+        expect(speakerLabel(2)).toBe('Pessoa C');
+    });
+
+    it('alterna os lados pela paridade do falante', () => {
+        expect(isRightSide(0)).toBeFalse();
+        expect(isRightSide(1)).toBeTrue();
+        expect(isRightSide(2)).toBeFalse();
+    });
+
+    it('formata o instante em m:ss', () => {
+        expect(formatOffset(9.18)).toBe('0:09');
+        expect(formatOffset(75.9)).toBe('1:15');
+        expect(formatOffset(-1)).toBe('0:00');
+    });
+
+    it('descreve os status que nao sao DONE', () => {
+        expect(transcriptionStatusText('PENDING')).toBe('Transcrição na fila');
+        expect(transcriptionStatusText('FAILED')).toBe('Falha na transcrição');
+        expect(transcriptionStatusText('DONE')).toBe('');
+    });
+});

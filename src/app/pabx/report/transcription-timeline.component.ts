@@ -1,0 +1,71 @@
+/**
+ * @author Jefferson Alves Reis (jefaokpta)
+ * @email jefaokpta@hotmail.com
+ */
+
+import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { Tag } from 'primeng/tag';
+import { Transcription } from '@/types/transcription';
+import { formatOffset, isRightSide, speakerLabel, transcriptionStatusText } from '@/pabx/report/transcription-view';
+
+/** Transcrição de uma interação: um balão por turno, cada falante de um lado. */
+@Component({
+    selector: 'app-transcription-timeline',
+    standalone: true,
+    imports: [Tag],
+    template: `
+        @if (loading) {
+            <span class="text-sm text-gray-400">Carregando transcrição...</span>
+        } @else if (!transcription) {
+            <span class="text-sm text-gray-400">Transcrição indisponível</span>
+        } @else if (transcription.summary.status !== 'DONE') {
+            <div class="flex items-center gap-2 text-sm">
+                <p-tag
+                    [value]="statusText(transcription.summary.status)"
+                    [severity]="transcription.summary.status === 'FAILED' ? 'danger' : 'secondary'"
+                />
+            </div>
+        } @else if (transcription.utterances.length === 0) {
+            <span class="text-sm text-gray-400">Nenhuma fala detectada.</span>
+        } @else {
+            <div class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-700 pt-3">
+                @for (utterance of transcription.utterances; track $index) {
+                    <div class="flex" [class.justify-end]="isRightSide(utterance.speaker)">
+                        <div
+                            class="max-w-[80%] rounded-xl px-3 py-2 flex flex-col gap-1"
+                            [class]="
+                                isRightSide(utterance.speaker)
+                                    ? 'bg-primary-50 dark:bg-primary-900/30 items-end text-right'
+                                    : 'bg-surface-100 dark:bg-surface-800'
+                            "
+                        >
+                            <div class="flex items-center gap-2 text-xs text-gray-500">
+                                <span class="font-semibold">{{ speakerLabel(utterance.speaker) }}</span>
+                                <button
+                                    type="button"
+                                    class="hover:underline cursor-pointer"
+                                    title="Ouvir a partir deste ponto"
+                                    (click)="seek.emit(utterance.startSeconds)"
+                                >
+                                    {{ formatOffset(utterance.startSeconds) }}
+                                </button>
+                            </div>
+                            <span class="whitespace-pre-line">{{ utterance.content }}</span>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    `
+})
+export class TranscriptionTimeline {
+    @Input() transcription: Transcription | undefined;
+    @Input() loading = false;
+    /** Segundos desde o início da gravação, para posicionar o player. */
+    @Output() seek = new EventEmitter<number>();
+
+    protected readonly speakerLabel = speakerLabel;
+    protected readonly isRightSide = isRightSide;
+    protected readonly formatOffset = formatOffset;
+    protected readonly statusText = transcriptionStatusText;
+}

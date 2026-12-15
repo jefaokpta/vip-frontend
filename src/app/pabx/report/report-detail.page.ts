@@ -3,18 +3,18 @@
  * @email jefaokpta@hotmail.com
  */
 
-import {Component, OnInit} from '@angular/core';
-import {ActivatedRoute, RouterLink} from '@angular/router';
-import {Card} from 'primeng/card';
-import {Button} from 'primeng/button';
-import {Tooltip} from 'primeng/tooltip';
-import {ProgressSpinner} from 'primeng/progressspinner';
-import {Tag} from 'primeng/tag';
-import {Toast} from 'primeng/toast';
-import {MessageService} from 'primeng/api';
-import {CurrencyPipe} from '@angular/common';
-import {CdrDetail} from '@/pabx/types/cdr-detail';
-import {ReportService} from '@/pabx/report/report.service';
+import { Component, OnInit } from '@angular/core';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { Card } from 'primeng/card';
+import { Button } from 'primeng/button';
+import { Tooltip } from 'primeng/tooltip';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Tag } from 'primeng/tag';
+import { Toast } from 'primeng/toast';
+import { MessageService } from 'primeng/api';
+import { CurrencyPipe } from '@angular/common';
+import { CdrDetail } from '@/pabx/types/cdr-detail';
+import { ReportService } from '@/pabx/report/report.service';
 import {
     costCenterLabel,
     dispositionSeverity,
@@ -22,17 +22,19 @@ import {
     formatDate,
     formatDuration
 } from '@/pabx/report/cdr-format';
-import {AccountCodeService} from '@/pabx/accountcode/account-code.service';
-import {TranscriptionService} from '@/pabx/report/transcription.service';
-import {UserService} from '@/pages/users/user.service';
-import {ServiceEnum} from '@/types/service-enum';
-import {Transcription} from '@/types/transcription';
+import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
+import { TranscriptionService } from '@/pabx/report/transcription.service';
+import { UserService } from '@/pages/users/user.service';
+import { ServiceEnum } from '@/types/service-enum';
+import { Transcription } from '@/types/transcription';
+import { TranscriptionTimeline } from '@/pabx/report/transcription-timeline.component';
+import { recordNameFromUrl, transcriptionsByRecord } from '@/pabx/report/transcription-view';
 
 @Component({
     selector: 'app-report-detail-page',
     standalone: true,
     providers: [MessageService],
-    imports: [Card, Button, Tooltip, ProgressSpinner, Tag, Toast, CurrencyPipe, RouterLink],
+    imports: [Card, Button, Tooltip, ProgressSpinner, Tag, Toast, CurrencyPipe, RouterLink, TranscriptionTimeline],
     template: `
         <p-card>
             <ng-template #title>
@@ -155,24 +157,22 @@ import {Transcription} from '@/types/transcription';
                                 }
                             </div>
                             @if (interaction.recordingUrl) {
-                                <audio controls [src]="interaction.recordingUrl" style="height: 2.25rem"></audio>
+                                <audio
+                                    #player
+                                    controls
+                                    [src]="interaction.recordingUrl"
+                                    style="height: 2.25rem"
+                                ></audio>
+                                @if (hasIa) {
+                                    <app-transcription-timeline
+                                        [transcription]="transcriptionFor(interaction.recordingUrl)"
+                                        [loading]="loadingTranscriptions"
+                                        (seek)="player.currentTime = $event; player.play()"
+                                    />
+                                }
                             } @else {
                                 <span class="text-sm text-gray-400">Sem gravação</span>
                             }
-                        </div>
-                    }
-                </div>
-            }
-
-            @if (!loading && cdr && hasIa) {
-                <h3 class="font-semibold text-lg mt-8 mb-3">Transcrição</h3>
-                @if (!loadingTranscriptions && transcriptions.length === 0) {
-                    <div class="text-center p-6 text-gray-400">Transcrição indisponível</div>
-                }
-                <div class="flex flex-col gap-4">
-                    @for (transcription of transcriptions; track transcription.summary.id) {
-                        <div class="rounded-xl shadow px-4 py-3 whitespace-pre-line">
-                            {{ transcription.transcript }}
                         </div>
                     }
                 </div>
@@ -192,7 +192,7 @@ export class ReportDetailPage implements OnInit {
     backLink = '/';
     loadingTranscriptions = false;
     hasIa = false;
-    transcriptions: Transcription[] = [];
+    private transcriptionsByRecord = new Map<string, Transcription>();
 
     constructor(
         private readonly route: ActivatedRoute,
@@ -250,6 +250,12 @@ export class ReportDetailPage implements OnInit {
         return (this.cdr?.interactions ?? []).reduce((sum, i) => sum + (i.cost ?? 0), 0);
     }
 
+    /** Transcrição da interação, casada pelo recordName da gravação. */
+    transcriptionFor(recordingUrl: string | null): Transcription | undefined {
+        const recordName = recordNameFromUrl(recordingUrl);
+        return recordName ? this.transcriptionsByRecord.get(recordName) : undefined;
+    }
+
     private loadTranscriptions(uniqueId: string): void {
         this.hasIa = this.userService.hasService(ServiceEnum.IA);
         if (!this.hasIa) {
@@ -258,8 +264,8 @@ export class ReportDetailPage implements OnInit {
         this.loadingTranscriptions = true;
         this.transcriptionService
             .findByCdr(uniqueId)
-            .then((transcriptions) => (this.transcriptions = transcriptions.filter((t) => !!t.transcript)))
-            .catch(() => (this.transcriptions = []))
+            .then((transcriptions) => (this.transcriptionsByRecord = transcriptionsByRecord(transcriptions)))
+            .catch(() => (this.transcriptionsByRecord = new Map()))
             .finally(() => (this.loadingTranscriptions = false));
     }
 

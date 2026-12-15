@@ -21,7 +21,6 @@ export interface TranscriptionUtterance {
     readonly startSeconds: number;
     readonly endSeconds: number;
     readonly content: string;
-    readonly confidence: number | null;
 }
 
 export interface Transcription {
