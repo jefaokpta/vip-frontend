@@ -30,3 +30,10 @@ export interface Transcription {
     readonly model: string | null;
     readonly utterances: TranscriptionUtterance[];
 }
+
+/** Status de uma gravação (`POST /transcriptions/statuses`), sem texto nem turnos. */
+export interface RecordStatus {
+    readonly cdrUniqueId: string;
+    readonly recordName: string;
+    readonly status: TranscriptionStatus;
+}

@@ -4,7 +4,7 @@
 Painéis operacionais: "Minhas Chamadas" (página inicial do app), painel de ramais em tempo real, painel de filas com métricas de SLA/TME e alertas, e painel de workers de mídia. Inclui o estado em memória das chamadas do usuário e as funções puras de métricas de fila.
 
 ## Interface
-- `MyCallsDashboard` (`app-my-calls-dashboard`, `my-calls.dashboard.ts`): rota `''` da área autenticada; `refresh()`, `onFilterGlobal(event)`; computeds `totalCalls`, `avgDuration`, `rate`, `talkSeconds`, `tableRows`.
+- `MyCallsDashboard` (`app-my-calls-dashboard`, `my-calls.dashboard.ts`): rota `''` da área autenticada; `refresh()`, `onFilterGlobal(event)`, `loadVisibleAnalysis()`, `analysisFor(uniqueId)`; signal `analysisByCdr`; computeds `totalCalls`, `avgDuration`, `rate`, `talkSeconds`, `tableRows`.
 - `MyCallsStateService` (`my-calls-state.service.ts`): `cdrs`, `loaded` (readonly), `setCdrs(cdrs)`, `reset()`.
 - `PeerDashboard` (`app-components-dashboard`, `peer.dashboard.ts`): `canCall(pr)`, `callPeer(pr)`, `setViewMode('unified' | 'department')`, helpers de rótulo/classe por status e `getCallDuration(pr)`.
 - `PeerDashboardService` (`peer-dashboard.service.ts`): `findPeerRegistries()`.
@@ -16,6 +16,7 @@ Painéis operacionais: "Minhas Chamadas" (página inicial do app), painel de ram
 - Subdiretório: [components](./components/EGM.md) - componentes de gráfico/cartões alimentados por `cdrsInput`.
 
 ## Invariants
+- Coluna **Análise** (só com `ServiceEnum.IA`): ícone do estado da transcrição de cada chamada (concluída, em andamento, falhou, sem transcrição). Consulta o vip-ia (`TranscriptionService.findStatuses`) só com os uniqueIds da página visível, a cada troca de página, ordenação, filtro e atualização. O estado fica num mapa à parte e não nas linhas da tabela, porque trocar o `value` do p-table reordena e emite `onSort`, o que dispararia outra busca. Depois de `refresh`, a busca espera o próximo render (`afterNextRender`) para ler as linhas novas.
 - "Minhas Chamadas" só busca no backend se `MyCallsStateService.loaded()` for falso; o estado é resetado ao entrar/sair do gerenciamento de outra empresa.
 - Na tabela de "Minhas Chamadas", chamadas `userfield === 'OUTBOUND'` exibem o `peer` como origem; o centro de custo é resolvido pelo primeiro `AccountCode` de cada `code`.
 - `PeerDashboard.canCall` exige webphone JsSIP habilitado e impede ligar para o próprio ramal; `callPeer` não liga se já houver sessão ativa (mostra aviso).

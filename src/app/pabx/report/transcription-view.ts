@@ -1,4 +1,4 @@
-import { Transcription, TranscriptionStatus } from '@/types/transcription';
+import { RecordStatus, Transcription, TranscriptionStatus } from '@/types/transcription';
 
 /**
  * Nome da gravação a partir da URL assinada do S3 (`.../recordings/{companyId}/{recordName}.mp3?...`).
@@ -67,5 +67,46 @@ export function transcriptionStatusText(status: TranscriptionStatus): string {
             return 'Falha na transcrição';
         case 'DONE':
             return '';
+    }
+}
+
+/** Estado da análise de uma chamada inteira, juntando o status de todas as suas gravações. */
+export type CallAnalysisState = 'DONE' | 'IN_PROGRESS' | 'FAILED' | 'NONE';
+
+/**
+ * Ainda há trabalho (alguma gravação em PENDING, PROCESSING ou RETRY) → IN_PROGRESS.
+ * Sem trabalho pendente e alguma falha → FAILED. Todas DONE → DONE. Nenhuma gravação → NONE.
+ */
+export function callAnalysisState(statuses: TranscriptionStatus[]): CallAnalysisState {
+    if (statuses.length === 0) return 'NONE';
+    if (statuses.some((s) => s === 'PENDING' || s === 'PROCESSING' || s === 'RETRY')) return 'IN_PROGRESS';
+    if (statuses.includes('FAILED')) return 'FAILED';
+    return 'DONE';
+}
+
+export function analysisStateByCdr(records: RecordStatus[]): Map<string, CallAnalysisState> {
+    const grouped = new Map<string, TranscriptionStatus[]>();
+    for (const r of records) {
+        grouped.set(r.cdrUniqueId, [...(grouped.get(r.cdrUniqueId) ?? []), r.status]);
+    }
+    return new Map([...grouped].map(([id, statuses]) => [id, callAnalysisState(statuses)]));
+}
+
+export interface AnalysisIcon {
+    readonly icon: string;
+    readonly label: string;
+}
+
+/** Ícone e texto (tooltip/leitor de tela) de cada estado. Classes escritas por extenso para o Tailwind. */
+export function analysisIcon(state: CallAnalysisState): AnalysisIcon {
+    switch (state) {
+        case 'DONE':
+            return { icon: 'pi pi-check-circle text-green-500', label: 'Transcrição concluída' };
+        case 'IN_PROGRESS':
+            return { icon: 'pi pi-clock text-amber-500', label: 'Transcrição em andamento' };
+        case 'FAILED':
+            return { icon: 'pi pi-times-circle text-red-500', label: 'Falha na transcrição' };
+        case 'NONE':
+            return { icon: 'pi pi-minus-circle text-surface-400', label: 'Sem transcrição' };
     }
 }

@@ -3,22 +3,34 @@
  * @email jefaokpta@hotmail.com
  */
 
-import {Component, computed, effect, inject, OnDestroy, OnInit, signal, ViewChild} from '@angular/core';
-import {Table, TableModule} from 'primeng/table';
-import {MessageService} from 'primeng/api';
-import {Card} from 'primeng/card';
-import {ProgressSpinner} from 'primeng/progressspinner';
-import {Toast} from 'primeng/toast';
-import {ChartModule} from 'primeng/chart';
-import {Tag} from 'primeng/tag';
-import {Button} from 'primeng/button';
-import {IconField} from 'primeng/iconfield';
-import {InputIcon} from 'primeng/inputicon';
-import {InputText} from 'primeng/inputtext';
-import {Tooltip} from 'primeng/tooltip';
-import {RouterLink} from '@angular/router';
-import {debounceTime, Subscription} from 'rxjs';
-import {ReportService} from '@/pabx/report/report.service';
+import {
+    afterNextRender,
+    AfterViewInit,
+    Component,
+    computed,
+    effect,
+    inject,
+    Injector,
+    OnDestroy,
+    OnInit,
+    signal,
+    ViewChild
+} from '@angular/core';
+import { Table, TableModule } from 'primeng/table';
+import { MessageService } from 'primeng/api';
+import { Card } from 'primeng/card';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Toast } from 'primeng/toast';
+import { ChartModule } from 'primeng/chart';
+import { Tag } from 'primeng/tag';
+import { Button } from 'primeng/button';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
+import { InputText } from 'primeng/inputtext';
+import { Tooltip } from 'primeng/tooltip';
+import { RouterLink } from '@angular/router';
+import { debounceTime, Subscription } from 'rxjs';
+import { ReportService } from '@/pabx/report/report.service';
 import {
     costCenterLabel,
     dispositionSeverity,
@@ -26,11 +38,15 @@ import {
     formatDate,
     formatDuration
 } from '@/pabx/report/cdr-format';
-import {answerRate, avgDurationSeconds, totalTalkSeconds} from '@/pabx/report/cdr-stats';
-import {buildCallsChart, dailyBuckets} from '@/pabx/report/cdr-chart';
-import {LayoutService} from '@/layout/service/layout.service';
-import {AccountCodeService} from '@/pabx/accountcode/account-code.service';
-import {MyCallsStateService} from '@/pages/dashboard/my-calls-state.service';
+import { answerRate, avgDurationSeconds, totalTalkSeconds } from '@/pabx/report/cdr-stats';
+import { buildCallsChart, dailyBuckets } from '@/pabx/report/cdr-chart';
+import { LayoutService } from '@/layout/service/layout.service';
+import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
+import { MyCallsStateService } from '@/pages/dashboard/my-calls-state.service';
+import { TranscriptionService } from '@/pabx/report/transcription.service';
+import { UserService } from '@/pages/users/user.service';
+import { ServiceEnum } from '@/types/service-enum';
+import { AnalysisIcon, analysisIcon, analysisStateByCdr, CallAnalysisState } from '@/pabx/report/transcription-view';
 
 const PERIOD_DAYS = 30;
 
@@ -127,6 +143,9 @@ const PERIOD_DAYS = 30;
                 [globalFilterFields]="['dateLabel', 'displaySrc', 'destination']"
                 [tableStyle]="{ 'min-width': '50rem' }"
                 stripedRows
+                (onPage)="loadVisibleAnalysis()"
+                (onSort)="loadVisibleAnalysis()"
+                (onFilter)="loadVisibleAnalysis()"
             >
                 <ng-template pTemplate="header">
                     <tr>
@@ -142,6 +161,9 @@ const PERIOD_DAYS = 30;
                             Duração
                             <p-sortIcon field="billableSeconds"></p-sortIcon>
                         </th>
+                        @if (hasIa) {
+                            <th class="text-center">Análise</th>
+                        }
                         <th>Ações</th>
                     </tr>
                 </ng-template>
@@ -168,6 +190,20 @@ const PERIOD_DAYS = 30;
                         </td>
                         <td>{{ cdr.costCenter }}</td>
                         <td>{{ formatDuration(cdr.billableSeconds) }}</td>
+                        @if (hasIa) {
+                            <td class="text-center">
+                                @if (analysisFor(cdr.uniqueId); as analysis) {
+                                    <i
+                                        [class]="analysis.icon"
+                                        style="font-size: 1.2rem"
+                                        [pTooltip]="analysis.label"
+                                        tooltipPosition="left"
+                                        [attr.aria-label]="analysis.label"
+                                        role="img"
+                                    ></i>
+                                }
+                            </td>
+                        }
                         <td>
                             <p-button
                                 icon="pi pi-search"
@@ -184,7 +220,7 @@ const PERIOD_DAYS = 30;
 
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="7">
+                        <td [attr.colspan]="hasIa ? 8 : 7">
                             @if (loading()) {
                                 <div class="flex justify-center p-4">
                                     <p-progress-spinner [style]="{ width: '2rem', height: '2rem' }" />
@@ -201,12 +237,23 @@ const PERIOD_DAYS = 30;
         <p-toast />
     `
 })
-export class MyCallsDashboard implements OnInit, OnDestroy {
+export class MyCallsDashboard implements OnInit, AfterViewInit, OnDestroy {
     private readonly reportService = inject(ReportService);
     private readonly accountCodeService = inject(AccountCodeService);
     private readonly messageService = inject(MessageService);
     private readonly layoutService = inject(LayoutService);
     private readonly myCallsState = inject(MyCallsStateService);
+    private readonly transcriptionService = inject(TranscriptionService);
+    private readonly userService = inject(UserService);
+    private readonly injector = inject(Injector);
+
+    /** A coluna Análise só aparece para empresas com o módulo de IA. */
+    readonly hasIa = this.userService.hasService(ServiceEnum.IA);
+    /**
+     * Estado da análise por uniqueId, só das chamadas já vistas na tabela. Fica fora das linhas da tabela de propósito:
+     * trocar o `value` do p-table reordena e emite `onSort`, o que dispararia outra busca.
+     */
+    readonly analysisByCdr = signal<Map<string, CallAnalysisState>>(new Map());
 
     readonly periodDays = PERIOD_DAYS;
     readonly cdrs = this.myCallsState.cdrs;
@@ -272,7 +319,11 @@ export class MyCallsDashboard implements OnInit, OnDestroy {
         this.loading.set(true);
         this.reportService
             .findMine()
-            .then((cdrs) => this.myCallsState.setCdrs(cdrs))
+            .then((cdrs) => {
+                this.myCallsState.setCdrs(cdrs);
+                // a tabela só recebe as linhas novas no próximo render
+                afterNextRender(() => this.loadVisibleAnalysis(), { injector: this.injector });
+            })
             .catch(() => this.showError('Erro ao carregar chamadas'))
             .finally(() => this.loading.set(false));
     }
@@ -288,6 +339,42 @@ export class MyCallsDashboard implements OnInit, OnDestroy {
     protected readonly dispositionSeverity = dispositionSeverity;
     protected readonly dispositionTranslate = dispositionTranslate;
 
+    ngAfterViewInit(): void {
+        if (this.myCallsState.loaded()) {
+            this.loadVisibleAnalysis();
+        }
+    }
+
+    /** Ícone da coluna Análise; sem ícone enquanto o estado daquela chamada não foi buscado. */
+    analysisFor(uniqueId: string): AnalysisIcon | null {
+        const state = this.analysisByCdr().get(uniqueId);
+        return state ? analysisIcon(state) : null;
+    }
+
+    /**
+     * Busca no vip-ia só as chamadas da página visível (depois de filtro e ordenação). É chamada de novo a cada
+     * troca de página, ordenação, filtro e atualização, porque o estado muda com o tempo (fila → concluída).
+     * Adiada para o próximo ciclo para ler `first` e a ordem já atualizados pelo p-table.
+     */
+    loadVisibleAnalysis(): void {
+        if (!this.hasIa) return;
+        setTimeout(() => {
+            const ids = visibleUniqueIds(this.dt);
+            if (ids.length === 0) return;
+            this.transcriptionService
+                .findStatuses(ids)
+                .then((records) => {
+                    const found = analysisStateByCdr(records);
+                    this.analysisByCdr.update((current) => {
+                        const next = new Map(current);
+                        for (const id of ids) next.set(id, found.get(id) ?? 'NONE');
+                        return next;
+                    });
+                })
+                .catch(() => this.showError('Erro ao carregar o estado das análises'));
+        });
+    }
+
     private initChart(): void {
         const end = new Date();
         const start = new Date();
@@ -300,4 +387,15 @@ export class MyCallsDashboard implements OnInit, OnDestroy {
     private showError(summary: string): void {
         this.messageService.add({ severity: 'error', summary, detail: 'Tente novamente mais tarde.', life: 10_000 });
     }
+}
+
+/** uniqueIds das linhas da página que a tabela está mostrando agora. */
+function visibleUniqueIds(table: Table | undefined): string[] {
+    if (!table) return [];
+    const rows: { uniqueId?: string }[] = table.filteredValue ?? table.value ?? [];
+    const first = table.first ?? 0;
+    return rows
+        .slice(first, first + (table.rows ?? rows.length))
+        .map((row) => row.uniqueId)
+        .filter((id): id is string => !!id);
 }

@@ -1,4 +1,7 @@
 import {
+    analysisIcon,
+    analysisStateByCdr,
+    callAnalysisState,
     formatOffset,
     isRightSide,
     recordNameFromUrl,
@@ -7,7 +10,7 @@ import {
     transcriptionStatusText,
     transcriptionsByRecord
 } from '@/pabx/report/transcription-view';
-import { Transcription } from '@/types/transcription';
+import { RecordStatus, Transcription } from '@/types/transcription';
 
 describe('transcription-view', () => {
     it('extrai o recordName da URL assinada do S3', () => {
@@ -59,5 +62,33 @@ describe('transcription-view', () => {
         expect(transcriptionStatusText('PENDING')).toBe('Transcrição na fila');
         expect(transcriptionStatusText('FAILED')).toBe('Falha na transcrição');
         expect(transcriptionStatusText('DONE')).toBe('');
+    });
+
+    it('resume o estado da chamada pelas suas gravacoes', () => {
+        expect(callAnalysisState([])).toBe('NONE');
+        expect(callAnalysisState(['DONE', 'DONE'])).toBe('DONE');
+        expect(callAnalysisState(['DONE', 'PENDING'])).toBe('IN_PROGRESS');
+        expect(callAnalysisState(['FAILED', 'PROCESSING'])).toBe('IN_PROGRESS');
+        expect(callAnalysisState(['RETRY'])).toBe('IN_PROGRESS');
+        expect(callAnalysisState(['DONE', 'FAILED'])).toBe('FAILED');
+    });
+
+    it('agrupa os status por chamada', () => {
+        const records: RecordStatus[] = [
+            { cdrUniqueId: 'a', recordName: 'a-1', status: 'DONE' },
+            { cdrUniqueId: 'a', recordName: 'a-2', status: 'PENDING' },
+            { cdrUniqueId: 'b', recordName: 'b-1', status: 'FAILED' }
+        ];
+        const states = analysisStateByCdr(records);
+        expect(states.get('a')).toBe('IN_PROGRESS');
+        expect(states.get('b')).toBe('FAILED');
+        expect(states.has('c')).toBeFalse();
+    });
+
+    it('cada estado tem icone e texto proprios', () => {
+        expect(analysisIcon('DONE').icon).toContain('pi-check-circle');
+        expect(analysisIcon('IN_PROGRESS').icon).toContain('pi-clock');
+        expect(analysisIcon('FAILED').icon).toContain('pi-times-circle');
+        expect(analysisIcon('NONE').label).toBe('Sem transcrição');
     });
 });

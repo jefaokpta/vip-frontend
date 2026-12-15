@@ -7,7 +7,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { executeRequest, httpHeaders } from '@/util/utils';
-import { Transcription } from '@/types/transcription';
+import { RecordStatus, Transcription } from '@/types/transcription';
 
 @Injectable({ providedIn: 'root' })
 export class TranscriptionService {
@@ -19,6 +19,18 @@ export class TranscriptionService {
         return executeRequest(
             this.http.get<Transcription[]>(
                 `${this.BACKEND}/transcriptions/by-cdr/${encodeURIComponent(uniqueId)}`,
+                httpHeaders()
+            ),
+            10_000
+        );
+    }
+
+    /** Status das gravações das chamadas pedidas (uma página de tabela; o vip-ia aceita até 2000 por pedido). */
+    findStatuses(uniqueIds: string[]): Promise<RecordStatus[]> {
+        return executeRequest(
+            this.http.post<RecordStatus[]>(
+                `${this.BACKEND}/transcriptions/statuses`,
+                { cdrUniqueIds: [...new Set(uniqueIds)] },
                 httpHeaders()
             ),
             10_000
