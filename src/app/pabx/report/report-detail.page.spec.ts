@@ -78,6 +78,14 @@ describe('ReportDetailPage', () => {
         return TestBed.createComponent(ReportDetailPage);
     }
 
+    async function loadAndExpand(fixture: ReturnType<typeof setup>) {
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        fixture.nativeElement.querySelector('app-transcription-timeline button[aria-expanded]').click();
+        fixture.detectChanges();
+    }
+
     it('sem o servico IA nao busca a transcricao', async () => {
         const fixture = setup([ServiceEnum.PABX]);
         fixture.detectChanges();
@@ -89,9 +97,7 @@ describe('ReportDetailPage', () => {
 
     it('com o servico IA busca a transcricao pelo uniqueId da cdr', async () => {
         const fixture = setup([ServiceEnum.IA]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
+        await loadAndExpand(fixture);
 
         expect(transcriptionServiceSpy.findByCdr).toHaveBeenCalledWith('123.4');
         const text = fixture.nativeElement.textContent;
@@ -103,9 +109,7 @@ describe('ReportDetailPage', () => {
 
     it('mostra o turno da direita para o falante impar', async () => {
         const fixture = setup([ServiceEnum.IA]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
+        await loadAndExpand(fixture);
 
         const rows = fixture.nativeElement.querySelectorAll('app-transcription-timeline .flex.justify-end');
         expect(rows.length).toBe(1);
@@ -114,9 +118,7 @@ describe('ReportDetailPage', () => {
 
     it('cada falante tem o rotulo com a sua cor', async () => {
         const fixture = setup([ServiceEnum.IA]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
+        await loadAndExpand(fixture);
 
         const labels = [...fixture.nativeElement.querySelectorAll('app-transcription-timeline span.font-semibold')];
         expect(labels.map((l: HTMLElement) => l.textContent?.trim())).toEqual(['Pessoa A', 'Pessoa B']);
@@ -126,18 +128,40 @@ describe('ReportDetailPage', () => {
 
     it('clicar no instante posiciona o player da interacao', async () => {
         const fixture = setup([ServiceEnum.IA]);
-        fixture.detectChanges();
-        await fixture.whenStable();
-        fixture.detectChanges();
+        await loadAndExpand(fixture);
 
         const audio: HTMLAudioElement = fixture.nativeElement.querySelector('audio');
         spyOn(audio, 'play').and.resolveTo();
-        const buttons = fixture.nativeElement.querySelectorAll('app-transcription-timeline button');
+        const buttons = fixture.nativeElement.querySelectorAll('app-transcription-timeline button[title]');
+        expect(buttons.length).toBe(2);
         expect(buttons[1].querySelector('i.pi-play-circle')).not.toBeNull();
         expect(buttons[1].getAttribute('aria-label')).toBe('Ouvir a partir de 1:05');
         buttons[1].click();
 
         expect(audio.play).toHaveBeenCalled();
+    });
+
+    it('comeca recolhida e mostra so o botao com a quantidade de falas', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const text = fixture.nativeElement.textContent;
+        expect(text).toContain('Ver transcrição');
+        expect(text).toContain('(2 falas)');
+        expect(text).not.toContain('Olá, tudo bem?');
+    });
+
+    it('recolhe de novo ao clicar em ocultar', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        await loadAndExpand(fixture);
+        expect(fixture.nativeElement.textContent).toContain('Ocultar transcrição');
+
+        fixture.nativeElement.querySelector('app-transcription-timeline button[aria-expanded]').click();
+        fixture.detectChanges();
+
+        expect(fixture.nativeElement.textContent).not.toContain('Olá, tudo bem?');
     });
 
     it('mostra o status quando a transcricao ainda nao terminou', async () => {

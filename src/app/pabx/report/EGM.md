@@ -6,7 +6,7 @@ Relatório de chamadas (CDRs) com filtros, gráfico por hora/dia e detalhe da ch
 ## Interface
 - `ReportService` (`report.service.ts`): `findToday()` (via `findByDateRange` com o dia atual), `findMine()`, `findByDateRange(start, end)`, `findById(id): Promise<CdrDetail>`.
 - `TranscriptionService` (`transcription.service.ts`): `findByCdr(uniqueId): Promise<Transcription[]>` no backend de IA.
-- `TranscriptionTimeline` (`app-transcription-timeline`): `@Input() transcription`, `@Input() loading`, `@Output() seek(segundos)`; balões por turno, falante par à esquerda e ímpar à direita.
+- `TranscriptionTimeline` (`app-transcription-timeline`): `@Input() transcription`, `@Input() loading`, `@Output() seek(segundos)`; começa recolhida (botão "Ver transcrição (N falas)"); balões por turno, falante par à esquerda e ímpar à direita.
 - `transcription-view.ts`: `recordNameFromUrl`, `transcriptionsByRecord`, `speakerLabel`, `speakerColorClass` (cor do rótulo por falante), `isRightSide`, `formatOffset`, `transcriptionStatusText`.
 - `ReportStateService` (`report-state.service.ts`): signals `dateRange`, `statusFilter`, `costCenterFilter`, `searchText`; `cdrs`, `loaded` (readonly); `setCdrs(cdrs)`, `reset()`.
 - `ReportPage` (`app-report-page`, rota `pabx/call-report`): `onDateSelect()`, `onClearDate()`.

@@ -14,7 +14,7 @@ import {
     transcriptionStatusText
 } from '@/pabx/report/transcription-view';
 
-/** Transcrição de uma interação: um balão por turno, cada falante de um lado. */
+/** Transcrição de uma interação, recolhida por padrão: um balão por turno, cada falante de um lado. */
 @Component({
     selector: 'app-transcription-timeline',
     standalone: true,
@@ -34,8 +34,20 @@ import {
         } @else if (transcription.utterances.length === 0) {
             <span class="text-sm text-gray-400">Nenhuma fala detectada.</span>
         } @else {
+            <button
+                type="button"
+                class="self-start inline-flex items-center gap-2 text-sm text-primary hover:underline cursor-pointer"
+                [attr.aria-expanded]="expanded"
+                (click)="expanded = !expanded"
+            >
+                <i [class]="expanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true"></i>
+                {{ expanded ? 'Ocultar transcrição' : 'Ver transcrição' }}
+                <span class="text-gray-400">({{ transcription.utterances.length }} falas)</span>
+            </button>
+        }
+        @if (expanded && transcription?.summary?.status === 'DONE' && transcription!.utterances.length > 0) {
             <div class="flex flex-col gap-2 border-t border-surface-200 dark:border-surface-700 pt-3">
-                @for (utterance of transcription.utterances; track $index) {
+                @for (utterance of transcription!.utterances; track $index) {
                     <div class="flex" [class.justify-end]="isRightSide(utterance.speaker)">
                         <div
                             class="max-w-[80%] rounded-xl px-3 py-2 flex flex-col gap-1"
@@ -73,6 +85,8 @@ export class TranscriptionTimeline {
     @Input() loading = false;
     /** Segundos desde o início da gravação, para posicionar o player. */
     @Output() seek = new EventEmitter<number>();
+    /** Começa recolhida para não poluir a tela quando a chamada tem várias interações. */
+    expanded = false;
 
     protected readonly speakerLabel = speakerLabel;
     protected readonly speakerColorClass = speakerColorClass;
