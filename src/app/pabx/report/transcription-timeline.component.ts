@@ -51,10 +51,12 @@ import {
                                 }}</span>
                                 <button
                                     type="button"
-                                    class="hover:underline cursor-pointer"
+                                    class="inline-flex items-center gap-1 hover:underline hover:text-primary cursor-pointer"
                                     title="Ouvir a partir deste ponto"
+                                    [attr.aria-label]="'Ouvir a partir de ' + formatOffset(utterance.startSeconds)"
                                     (click)="seek.emit(utterance.startSeconds)"
                                 >
+                                    <i class="pi pi-play-circle" aria-hidden="true"></i>
                                     {{ formatOffset(utterance.startSeconds) }}
                                 </button>
                             </div>

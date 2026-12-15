@@ -133,6 +133,8 @@ describe('ReportDetailPage', () => {
         const audio: HTMLAudioElement = fixture.nativeElement.querySelector('audio');
         spyOn(audio, 'play').and.resolveTo();
         const buttons = fixture.nativeElement.querySelectorAll('app-transcription-timeline button');
+        expect(buttons[1].querySelector('i.pi-play-circle')).not.toBeNull();
+        expect(buttons[1].getAttribute('aria-label')).toBe('Ouvir a partir de 1:05');
         buttons[1].click();
 
         expect(audio.play).toHaveBeenCalled();
