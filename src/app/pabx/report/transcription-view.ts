@@ -24,6 +24,25 @@ export function speakerLabel(speaker: number): string {
     return speaker >= 0 && speaker < 26 ? `Pessoa ${String.fromCharCode(65 + speaker)}` : `Pessoa ${speaker + 1}`;
 }
 
+/**
+ * Cor do rótulo de cada falante, para distinguir quem fica do mesmo lado (A e C, B e D...).
+ * Classes escritas por extenso para o Tailwind encontrá-las; a partir do 9º falante as cores se repetem.
+ */
+const SPEAKER_COLORS = [
+    'text-blue-600 dark:text-blue-400',
+    'text-emerald-600 dark:text-emerald-400',
+    'text-orange-600 dark:text-orange-400',
+    'text-purple-600 dark:text-purple-400',
+    'text-rose-600 dark:text-rose-400',
+    'text-cyan-600 dark:text-cyan-400',
+    'text-amber-600 dark:text-amber-400',
+    'text-fuchsia-600 dark:text-fuchsia-400'
+];
+
+export function speakerColorClass(speaker: number): string {
+    return SPEAKER_COLORS[Math.abs(speaker) % SPEAKER_COLORS.length];
+}
+
 /** Falantes pares à esquerda, ímpares à direita: com mais de dois, os lados alternam. */
 export function isRightSide(speaker: number): boolean {
     return speaker % 2 === 1;

@@ -2,6 +2,7 @@ import {
     formatOffset,
     isRightSide,
     recordNameFromUrl,
+    speakerColorClass,
     speakerLabel,
     transcriptionStatusText,
     transcriptionsByRecord
@@ -33,6 +34,13 @@ describe('transcription-view', () => {
         expect(speakerLabel(0)).toBe('Pessoa A');
         expect(speakerLabel(1)).toBe('Pessoa B');
         expect(speakerLabel(2)).toBe('Pessoa C');
+    });
+
+    it('da cores diferentes a falantes do mesmo lado', () => {
+        expect(speakerColorClass(0)).not.toBe(speakerColorClass(2));
+        expect(speakerColorClass(1)).not.toBe(speakerColorClass(3));
+        const firstEight = new Set([0, 1, 2, 3, 4, 5, 6, 7].map(speakerColorClass));
+        expect(firstEight.size).toBe(8);
     });
 
     it('alterna os lados pela paridade do falante', () => {

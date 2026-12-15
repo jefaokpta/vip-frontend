@@ -112,6 +112,18 @@ describe('ReportDetailPage', () => {
         expect(rows[0].textContent).toContain('Tudo ótimo.');
     });
 
+    it('cada falante tem o rotulo com a sua cor', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const labels = [...fixture.nativeElement.querySelectorAll('app-transcription-timeline span.font-semibold')];
+        expect(labels.map((l: HTMLElement) => l.textContent?.trim())).toEqual(['Pessoa A', 'Pessoa B']);
+        expect(labels[0].className).toContain('text-blue-600');
+        expect(labels[1].className).toContain('text-emerald-600');
+    });
+
     it('clicar no instante posiciona o player da interacao', async () => {
         const fixture = setup([ServiceEnum.IA]);
         fixture.detectChanges();

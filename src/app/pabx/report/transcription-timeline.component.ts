@@ -6,7 +6,13 @@
 import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { Tag } from 'primeng/tag';
 import { Transcription } from '@/types/transcription';
-import { formatOffset, isRightSide, speakerLabel, transcriptionStatusText } from '@/pabx/report/transcription-view';
+import {
+    formatOffset,
+    isRightSide,
+    speakerColorClass,
+    speakerLabel,
+    transcriptionStatusText
+} from '@/pabx/report/transcription-view';
 
 /** Transcrição de uma interação: um balão por turno, cada falante de um lado. */
 @Component({
@@ -40,7 +46,9 @@ import { formatOffset, isRightSide, speakerLabel, transcriptionStatusText } from
                             "
                         >
                             <div class="flex items-center gap-2 text-xs text-gray-500">
-                                <span class="font-semibold">{{ speakerLabel(utterance.speaker) }}</span>
+                                <span class="font-semibold" [class]="speakerColorClass(utterance.speaker)">{{
+                                    speakerLabel(utterance.speaker)
+                                }}</span>
                                 <button
                                     type="button"
                                     class="hover:underline cursor-pointer"
@@ -65,6 +73,7 @@ export class TranscriptionTimeline {
     @Output() seek = new EventEmitter<number>();
 
     protected readonly speakerLabel = speakerLabel;
+    protected readonly speakerColorClass = speakerColorClass;
     protected readonly isRightSide = isRightSide;
     protected readonly formatOffset = formatOffset;
     protected readonly statusText = transcriptionStatusText;
