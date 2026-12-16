@@ -73,9 +73,11 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                             formControlName="visibility"
                         />
                     </div>
-                    <div class="flex items-center gap-2">
-                        <p-toggleswitch inputId="active" formControlName="active" />
-                        <label for="active">Ativo</label>
+                    <div>
+                        <label for="active" class="block mb-2">Ativo</label>
+                        <div class="flex items-center h-10">
+                            <p-toggleswitch inputId="active" formControlName="active" />
+                        </div>
                     </div>
                 </div>
 
