@@ -97,7 +97,7 @@ describe('AppMenu', () => {
     });
 
     it('admin com serviço IA vê IA e Agentes, sem System Prompt e Modelos LLM', () => {
-        const all = labels(buildMenu(ADMIN, [], [ServiceEnum.IA]));
+        const all = labels(buildMenu(ADMIN, [ModuleEnum.IA], [ServiceEnum.IA]));
         expect(all).toContain('IA');
         expect(all).toContain('Agentes');
         expect(all).not.toContain('System Prompt');
@@ -113,8 +113,18 @@ describe('AppMenu', () => {
     });
 
     it('SAAS_SUPPORT com serviço IA vê os três itens de IA', () => {
-        const all = labels(buildMenu([...ADMIN, RoleEnum.ROLE_SAAS_SUPPORT], [], [ServiceEnum.IA]));
+        const all = labels(buildMenu([...ADMIN, RoleEnum.ROLE_SAAS_SUPPORT], [ModuleEnum.IA], [ServiceEnum.IA]));
         expect(all).toEqual(jasmine.arrayContaining(['Agentes', 'System Prompt', 'Modelos LLM']));
+    });
+
+    it('supervisor com módulo IA vê Agentes', () => {
+        expect(labels(buildMenu(SUPERVISOR, [ModuleEnum.IA], [ServiceEnum.IA]))).toContain('Agentes');
+    });
+
+    it('supervisor sem módulo IA e usuário com módulo IA não veem Agentes', () => {
+        expect(labels(buildMenu(SUPERVISOR, [ModuleEnum.PABX], [ServiceEnum.IA]))).not.toContain('Agentes');
+        TestBed.resetTestingModule();
+        expect(labels(buildMenu(USER, [ModuleEnum.IA], [ServiceEnum.IA]))).not.toContain('Agentes');
     });
 
     it('admin sem serviço IA não vê IA', () => {

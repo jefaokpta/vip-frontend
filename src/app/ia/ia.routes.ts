@@ -1,6 +1,8 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
 import { roleGuard } from '@/security/role-guard';
+import { moduleGuard } from '@/security/module-guard';
+import { ModuleEnum } from '@/types/module-enum';
 import { UserService } from '@/pages/users/user.service';
 import { RoleEnum } from '@/types/role-enum';
 import { ServiceEnum } from '@/types/service-enum';
@@ -17,7 +19,7 @@ export default [
     {
         path: 'agents',
         component: AgentsPage,
-        canActivate: [iaServiceGuard, roleGuard(RoleEnum.ROLE_COMPANY_ADMIN)],
+        canActivate: [iaServiceGuard, roleGuard(RoleEnum.ROLE_COMPANY_SUPERVISOR), moduleGuard(ModuleEnum.IA)],
         data: { breadcrumb: 'IA > Agentes' }
     },
     {
@@ -35,7 +37,7 @@ export default [
     {
         path: 'agents/view/:id',
         component: AgentFormPage,
-        canActivate: [iaServiceGuard, roleGuard(RoleEnum.ROLE_COMPANY_ADMIN)],
+        canActivate: [iaServiceGuard, roleGuard(RoleEnum.ROLE_COMPANY_SUPERVISOR), moduleGuard(ModuleEnum.IA)],
         data: { breadcrumb: 'Agentes > Visualizar', mode: 'view' }
     },
     {

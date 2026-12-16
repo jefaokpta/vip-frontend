@@ -1,13 +1,13 @@
-import {ServiceEnum} from '@/types/service-enum';
-import {Component, OnInit} from '@angular/core';
-import {CommonModule} from '@angular/common';
-import {RouterModule} from '@angular/router';
-import {AppMenuitem} from './app.menuitem';
-import {RoleEnum} from '@/types/role-enum';
-import {User} from '@/types/user';
-import {MenuItem} from 'primeng/api';
-import {UserService} from '@/pages/users/user.service';
-import {ModuleEnum} from '@/types/module-enum';
+import { ServiceEnum } from '@/types/service-enum';
+import { Component, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterModule } from '@angular/router';
+import { AppMenuitem } from './app.menuitem';
+import { RoleEnum } from '@/types/role-enum';
+import { User } from '@/types/user';
+import { MenuItem } from 'primeng/api';
+import { UserService } from '@/pages/users/user.service';
+import { ModuleEnum } from '@/types/module-enum';
 
 @Component({
     selector: 'app-menu',
@@ -198,7 +198,7 @@ export class AppMenu implements OnInit {
                             icon: 'pi pi-fw pi-cog',
                             roles: [RoleEnum.ROLE_SAAS_SUPPORT],
                             routerLink: ['/pabx/worker-instances']
-                        },
+                        }
                     ]
                 },
                 {
@@ -208,7 +208,9 @@ export class AppMenu implements OnInit {
                         {
                             label: 'Agentes',
                             icon: 'pi pi-fw pi-android',
-                            roles: [RoleEnum.ROLE_COMPANY_ADMIN],
+                            // admin recebe todos os módulos contratados no token; supervisor precisa do módulo IA
+                            roles: [RoleEnum.ROLE_COMPANY_SUPERVISOR],
+                            module: ModuleEnum.IA,
                             service: ServiceEnum.IA,
                             routerLink: ['/ia/agents']
                         },

@@ -1,6 +1,6 @@
-import {RoleEnum} from '@/types/role-enum';
-import {ServiceEnum} from '@/types/service-enum';
-import {ModuleEnum} from '@/types/module-enum';
+import { RoleEnum } from '@/types/role-enum';
+import { ServiceEnum } from '@/types/service-enum';
+import { ModuleEnum } from '@/types/module-enum';
 
 export function translateRole(role: RoleEnum): string {
     switch (role) {
@@ -40,6 +40,8 @@ export function translateModule(module: ModuleEnum): string {
     switch (module) {
         case ModuleEnum.PABX:
             return 'PABX';
+        case ModuleEnum.IA:
+            return 'IA';
         case ModuleEnum.VIDEO:
             return 'Vídeo';
         case ModuleEnum.VENDAS:

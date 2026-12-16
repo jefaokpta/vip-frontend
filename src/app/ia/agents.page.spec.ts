@@ -6,6 +6,8 @@ import { By } from '@angular/platform-browser';
 import { AgentsPage } from '@/ia/agents.page';
 import { AgentService } from '@/ia/agent.service';
 import { Agent } from '@/types/agent';
+import { UserService } from '@/pages/users/user.service';
+import { RoleEnum } from '@/types/role-enum';
 
 const OWN: Agent = {
     id: 1,
@@ -31,7 +33,9 @@ describe('AgentsPage', () => {
     let page: AgentsPage;
     let service: jasmine.SpyObj<AgentService>;
 
-    async function setup(agents: Agent[]) {
+    async function setup(agents: Agent[], roles: RoleEnum[] = [RoleEnum.ROLE_COMPANY_ADMIN]) {
+        const userService = jasmine.createSpyObj<UserService>('UserService', ['getUser']);
+        userService.getUser.and.returnValue({ roles } as never);
         service = jasmine.createSpyObj<AgentService>('AgentService', [
             'list',
             'create',
@@ -44,7 +48,12 @@ describe('AgentsPage', () => {
         service.list.and.resolveTo(agents);
         await TestBed.configureTestingModule({
             imports: [AgentsPage],
-            providers: [provideNoopAnimations(), provideRouter([]), { provide: AgentService, useValue: service }]
+            providers: [
+                provideNoopAnimations(),
+                provideRouter([]),
+                { provide: AgentService, useValue: service },
+                { provide: UserService, useValue: userService }
+            ]
         }).compileComponents();
         fixture = TestBed.createComponent(AgentsPage);
         page = fixture.componentInstance;
@@ -142,5 +151,18 @@ describe('AgentsPage', () => {
         await page.copy(FOREIGN);
         expect(service.copy).toHaveBeenCalledWith(FOREIGN);
         expect(router.navigate).toHaveBeenCalledWith(['/ia/agents/edit', 9]);
+    });
+
+    it('supervisor vê os agentes só para leitura', async () => {
+        await setup(
+            [{ ...OWN, autoEnabled: true, autoDirection: 'INBOUND' }, FOREIGN],
+            [RoleEnum.ROLE_COMPANY_SUPERVISOR]
+        );
+        expect(text()).not.toContain('Novo agente');
+        expect(buttonLabels(row(1))).toEqual(['Visualizar']);
+        expect(buttonLabels(row(2))).toEqual(['Visualizar']);
+        expect(row(1).querySelector('p-select')).toBeNull();
+        expect(row(1).textContent).toContain('Entrada');
+        expect(row(2).textContent).toContain('Desativado');
     });
 });

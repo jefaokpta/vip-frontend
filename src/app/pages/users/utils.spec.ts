@@ -1,16 +1,16 @@
-import {buildModuleOptions, canManageUser} from '@/pages/users/utils';
-import {ServiceEnum} from '@/types/service-enum';
-import {ModuleEnum} from '@/types/module-enum';
-import {RoleEnum} from '@/types/role-enum';
+import { buildModuleOptions, canManageUser } from '@/pages/users/utils';
+import { ServiceEnum } from '@/types/service-enum';
+import { ModuleEnum } from '@/types/module-enum';
+import { RoleEnum } from '@/types/role-enum';
 
 describe('buildModuleOptions', () => {
-    it('retorna só os módulos dos serviços da empresa, excluindo IA', () => {
+    it('retorna só os módulos dos serviços da empresa, incluindo IA', () => {
         const options = buildModuleOptions([ServiceEnum.PABX, ServiceEnum.IA, ServiceEnum.SAC]);
-        expect(options.map((o) => o.value)).toEqual([ModuleEnum.PABX, ModuleEnum.SAC]);
+        expect(options.map((o) => o.value)).toEqual([ModuleEnum.PABX, ModuleEnum.IA, ModuleEnum.SAC]);
     });
 
-    it('retorna vazio quando a empresa só tem IA', () => {
-        expect(buildModuleOptions([ServiceEnum.IA])).toEqual([]);
+    it('empresa só com IA oferece o módulo IA', () => {
+        expect(buildModuleOptions([ServiceEnum.IA])).toEqual([{ label: 'IA', value: ModuleEnum.IA }]);
     });
 });
 

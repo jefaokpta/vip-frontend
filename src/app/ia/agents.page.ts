@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -12,6 +12,8 @@ import { Select } from 'primeng/select';
 import { Tooltip } from 'primeng/tooltip';
 import { AgentService } from '@/ia/agent.service';
 import { Agent, AutoDirection } from '@/types/agent';
+import { UserService } from '@/pages/users/user.service';
+import { RoleEnum } from '@/types/role-enum';
 
 interface AutoOption {
     label: string;
@@ -36,7 +38,9 @@ const AUTO_OPTIONS: AutoOption[] = [
             <ng-template #title>
                 <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
                     <h2 class="text-surface-900 dark:text-surface-0 text-2xl font-semibold">Agentes de IA</h2>
-                    <p-button label="Novo agente" icon="pi pi-plus" routerLink="/ia/agents/new" />
+                    @if (canManage) {
+                        <p-button label="Novo agente" icon="pi pi-plus" routerLink="/ia/agents/new" />
+                    }
                 </div>
             </ng-template>
             <p-table [value]="agents()" [loading]="loading()" dataKey="id" [tableStyle]="{ 'min-width': '50rem' }">
@@ -67,19 +71,23 @@ const AUTO_OPTIONS: AutoOption[] = [
                             />
                         </td>
                         <td>
-                            <p-select
-                                [options]="autoOptions(agent)"
-                                optionLabel="label"
-                                optionValue="value"
-                                [ngModel]="agent.autoDirection"
-                                (ngModelChange)="changeAuto(agent, $event)"
-                                appendTo="body"
-                                styleClass="w-44"
-                                [attr.aria-label]="'Automático de ' + agent.name"
-                            />
+                            @if (canManage) {
+                                <p-select
+                                    [options]="autoOptions(agent)"
+                                    optionLabel="label"
+                                    optionValue="value"
+                                    [ngModel]="agent.autoDirection"
+                                    (ngModelChange)="changeAuto(agent, $event)"
+                                    appendTo="body"
+                                    styleClass="w-44"
+                                    [attr.aria-label]="'Automático de ' + agent.name"
+                                />
+                            } @else {
+                                {{ autoLabel(agent) }}
+                            }
                         </td>
                         <td class="text-right">
-                            @if (agent.editable) {
+                            @if (canManage && agent.editable) {
                                 <p-button
                                     icon="pi pi-pencil"
                                     ariaLabel="Editar"
@@ -103,13 +111,15 @@ const AUTO_OPTIONS: AutoOption[] = [
                                     pTooltip="Visualizar"
                                     [routerLink]="['/ia/agents/view', agent.id]"
                                 />
-                                <p-button
-                                    icon="pi pi-copy"
-                                    ariaLabel="Copiar"
-                                    [text]="true"
-                                    pTooltip="Copiar para editar"
-                                    (onClick)="copy(agent)"
-                                />
+                                @if (canManage) {
+                                    <p-button
+                                        icon="pi pi-copy"
+                                        ariaLabel="Copiar"
+                                        [text]="true"
+                                        pTooltip="Copiar para editar"
+                                        (onClick)="copy(agent)"
+                                    />
+                                }
                             }
                         </td>
                     </tr>
@@ -128,6 +138,8 @@ const AUTO_OPTIONS: AutoOption[] = [
 export class AgentsPage implements OnInit {
     readonly agents = signal<Agent[]>([]);
     readonly loading = signal(true);
+    /** Administradores gerenciam; supervisor com módulo IA só visualiza. */
+    readonly canManage = inject(UserService).getUser().roles.includes(RoleEnum.ROLE_COMPANY_ADMIN);
 
     constructor(
         private readonly agentService: AgentService,
@@ -149,6 +161,10 @@ export class AgentsPage implements OnInit {
         } finally {
             this.loading.set(false);
         }
+    }
+
+    autoLabel(agent: Agent): string {
+        return AUTO_OPTIONS.find((o) => o.value === (agent.autoDirection ?? null))?.label ?? '';
     }
 
     /** Opções do automático; agente inativo não pode ser ligado, só desligado (mantém a direção atual visível). */
