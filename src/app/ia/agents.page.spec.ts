@@ -113,7 +113,7 @@ describe('AgentsPage', () => {
 
     it('agente ativo oferece as quatro opções', async () => {
         await setup([OWN]);
-        expect(page.autoOptions(OWN).map((o) => o.label)).toEqual(['Desligado', 'Entrada', 'Saída', 'Entrada e saída']);
+        expect(page.autoOptions(OWN).map((o) => o.label)).toEqual(['Desligado', 'Entrada', 'Saída', 'Ambas']);
     });
 
     it('excluir confirmado chama delete e recarrega', async () => {

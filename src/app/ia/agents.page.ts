@@ -22,7 +22,7 @@ const AUTO_OPTIONS: AutoOption[] = [
     { label: 'Desligado', value: null },
     { label: 'Entrada', value: 'INBOUND' },
     { label: 'Saída', value: 'OUTBOUND' },
-    { label: 'Entrada e saída', value: 'BOTH' }
+    { label: 'Ambas', value: 'BOTH' }
 ];
 
 /** CRUD dos agentes de IA visíveis para a empresa. Agentes de outras empresas são só leitura, mas podem ser copiados. */
