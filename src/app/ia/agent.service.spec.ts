@@ -54,6 +54,14 @@ describe('AgentService', () => {
         expect(await p).toEqual([AGENT]);
     });
 
+    it('get faz GET /agents/{id}', async () => {
+        const p = service.get(7);
+        const r = http.expectOne(`${URL}/7`);
+        expect(r.request.method).toBe('GET');
+        r.flush(AGENT);
+        expect(await p).toEqual(AGENT);
+    });
+
     it('create faz POST /agents', async () => {
         const p = service.create(req);
         const r = http.expectOne(URL);

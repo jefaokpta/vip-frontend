@@ -16,6 +16,10 @@ export class AgentService {
         return executeRequest(this.http.get<Agent[]>(this.url, httpHeaders()), TIMEOUT);
     }
 
+    get(id: number): Promise<Agent> {
+        return executeRequest(this.http.get<Agent>(`${this.url}/${id}`, httpHeaders()), TIMEOUT);
+    }
+
     create(request: AgentRequest): Promise<Agent> {
         return executeRequest(this.http.post<Agent>(this.url, request, httpHeaders()), TIMEOUT);
     }

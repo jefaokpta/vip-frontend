@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { MessageService } from 'primeng/api';
+import { provideRouter, Router, RouterLink } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { AgentsPage } from '@/ia/agents.page';
 import { AgentService } from '@/ia/agent.service';
 import { Agent } from '@/types/agent';
@@ -41,7 +43,7 @@ describe('AgentsPage', () => {
         service.list.and.resolveTo(agents);
         await TestBed.configureTestingModule({
             imports: [AgentsPage],
-            providers: [provideNoopAnimations(), { provide: AgentService, useValue: service }]
+            providers: [provideNoopAnimations(), provideRouter([]), { provide: AgentService, useValue: service }]
         }).compileComponents();
         fixture = TestBed.createComponent(AgentsPage);
         page = fixture.componentInstance;
@@ -65,52 +67,6 @@ describe('AgentsPage', () => {
         await setup([OWN, FOREIGN]);
         expect(buttonLabels(row(2))).toEqual(jasmine.arrayWithExactContents(['Visualizar', 'Copiar']));
         expect(buttonLabels(row(1))).toEqual(jasmine.arrayWithExactContents(['Editar', 'Excluir']));
-    });
-
-    it('Salvar desabilitado com nome ou prompt em branco', async () => {
-        await setup([]);
-        page.openNew();
-        expect(page.canSave()).toBeFalse();
-        page.form.name = 'X';
-        page.form.prompt = '   ';
-        expect(page.canSave()).toBeFalse();
-        page.form.prompt = 'faça';
-        expect(page.canSave()).toBeTrue();
-    });
-
-    it('visualizar abre em modo leitura e não permite salvar', async () => {
-        await setup([FOREIGN]);
-        page.openView(FOREIGN);
-        expect(page.readOnly()).toBeTrue();
-        expect(page.canSave()).toBeFalse();
-    });
-
-    it('salvar novo chama create com outputType TEXT', async () => {
-        await setup([]);
-        service.create.and.resolveTo(OWN);
-        page.openNew();
-        page.form.name = ' Novo ';
-        page.form.prompt = 'faça';
-        await page.save();
-        expect(service.create).toHaveBeenCalledWith({
-            name: 'Novo',
-            description: null,
-            prompt: 'faça',
-            outputType: 'TEXT',
-            outputLabels: null,
-            outputSchema: null,
-            visibility: 'PRIVATE',
-            active: true
-        });
-        expect(page.dialogVisible()).toBeFalse();
-    });
-
-    it('salvar edição chama update com o id', async () => {
-        await setup([OWN]);
-        service.update.and.resolveTo(OWN);
-        page.openEdit(OWN);
-        await page.save();
-        expect(service.update).toHaveBeenCalledWith(1, jasmine.objectContaining({ name: 'Meu agente' }));
     });
 
     it('toggle automático chama enableAuto', async () => {
@@ -139,24 +95,6 @@ describe('AgentsPage', () => {
         expect(toggle.disabled).toBeTrue();
     });
 
-    it('copiar chama copy e abre a edição da cópia', async () => {
-        await setup([FOREIGN]);
-        const copy = {
-            ...FOREIGN,
-            id: 9,
-            name: 'Cópia de Agente alheio',
-            editable: true,
-            visibility: 'PRIVATE' as const
-        };
-        service.copy.and.resolveTo(copy);
-        service.list.and.resolveTo([FOREIGN, copy]);
-        await page.copy(FOREIGN);
-        expect(service.copy).toHaveBeenCalledWith(FOREIGN);
-        expect(page.dialogVisible()).toBeTrue();
-        expect(page.readOnly()).toBeFalse();
-        expect(page.editingId()).toBe(9);
-    });
-
     it('excluir confirmado chama delete e recarrega', async () => {
         await setup([OWN]);
         service.delete.and.resolveTo();
@@ -165,29 +103,31 @@ describe('AgentsPage', () => {
         expect(service.list).toHaveBeenCalledTimes(2);
     });
 
-    it('editar agente LABELS preserva outputType, outputLabels e outputSchema', async () => {
-        const labels: Agent = { ...OWN, outputType: 'LABELS', outputLabels: '["a","b"]', outputSchema: null };
-        await setup([labels]);
-        service.update.and.resolveTo(labels);
-        page.openEdit(labels);
-        page.form.name = 'Renomeado';
-        await page.save();
-        expect(service.update).toHaveBeenCalledWith(
-            1,
-            jasmine.objectContaining({
-                name: 'Renomeado',
-                outputType: 'LABELS',
-                outputLabels: '["a","b"]',
-                outputSchema: null
-            })
-        );
-    });
-
     it('agente inativo com automático ligado permite desligar', async () => {
         await setup([{ ...INACTIVE, autoEnabled: true }]);
         await fixture.whenStable();
         fixture.detectChanges();
         const toggle = row(3).querySelector('p-toggleswitch input') as HTMLInputElement;
         expect(toggle.disabled).toBeFalse();
+    });
+
+    it('links de Novo, Editar e Visualizar apontam para as páginas do formulário', async () => {
+        await setup([OWN, FOREIGN]);
+        const hrefs = fixture.debugElement
+            .queryAll(By.directive(RouterLink))
+            .map((d) => d.injector.get(RouterLink).urlTree?.toString());
+        expect(hrefs).toContain('/ia/agents/new');
+        expect(hrefs).toContain('/ia/agents/edit/1');
+        expect(hrefs).toContain('/ia/agents/view/2');
+    });
+
+    it('copiar chama copy e navega para a edição da cópia', async () => {
+        await setup([FOREIGN]);
+        const router = TestBed.inject(Router);
+        spyOn(router, 'navigate').and.resolveTo(true);
+        service.copy.and.resolveTo({ ...FOREIGN, id: 9, editable: true });
+        await page.copy(FOREIGN);
+        expect(service.copy).toHaveBeenCalledWith(FOREIGN);
+        expect(router.navigate).toHaveBeenCalledWith(['/ia/agents/edit', 9]);
     });
 });
