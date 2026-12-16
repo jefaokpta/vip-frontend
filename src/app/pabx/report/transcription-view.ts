@@ -1,3 +1,4 @@
+import { Table } from 'primeng/table';
 import { RecordStatus, Transcription, TranscriptionStatus } from '@/types/transcription';
 
 /**
@@ -109,4 +110,15 @@ export function analysisIcon(state: CallAnalysisState): AnalysisIcon {
         case 'NONE':
             return { icon: 'pi pi-minus-circle text-surface-400', label: 'Sem análise' };
     }
+}
+
+/** uniqueIds das linhas da página visível do p-table, já com filtro e ordenação aplicados. */
+export function visibleUniqueIds(table: Table | undefined): string[] {
+    if (!table) return [];
+    const rows: { uniqueId?: string }[] = table.filteredValue ?? table.value ?? [];
+    const first = table.first ?? 0;
+    return rows
+        .slice(first, first + (table.rows ?? rows.length))
+        .map((row) => row.uniqueId)
+        .filter((id): id is string => !!id);
 }

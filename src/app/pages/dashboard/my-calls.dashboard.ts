@@ -46,7 +46,13 @@ import { MyCallsStateService } from '@/pages/dashboard/my-calls-state.service';
 import { TranscriptionService } from '@/pabx/report/transcription.service';
 import { UserService } from '@/pages/users/user.service';
 import { ServiceEnum } from '@/types/service-enum';
-import { AnalysisIcon, analysisIcon, analysisStateByCdr, CallAnalysisState } from '@/pabx/report/transcription-view';
+import {
+    AnalysisIcon,
+    analysisIcon,
+    analysisStateByCdr,
+    CallAnalysisState,
+    visibleUniqueIds
+} from '@/pabx/report/transcription-view';
 
 const PERIOD_DAYS = 30;
 
@@ -384,15 +390,4 @@ export class MyCallsDashboard implements OnInit, AfterViewInit, OnDestroy {
     private showError(summary: string): void {
         this.messageService.add({ severity: 'error', summary, detail: 'Tente novamente mais tarde.', life: 10_000 });
     }
-}
-
-/** uniqueIds das linhas da página que a tabela está mostrando agora. */
-function visibleUniqueIds(table: Table | undefined): string[] {
-    if (!table) return [];
-    const rows: { uniqueId?: string }[] = table.filteredValue ?? table.value ?? [];
-    const first = table.first ?? 0;
-    return rows
-        .slice(first, first + (table.rows ?? rows.length))
-        .map((row) => row.uniqueId)
-        .filter((id): id is string => !!id);
 }

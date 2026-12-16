@@ -5,14 +5,22 @@ import { ReportService } from '@/pabx/report/report.service';
 import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
 import { ReportStateService } from '@/pabx/report/report-state.service';
 import { Cdr } from '@/pabx/types/cdr';
+import { TranscriptionService } from '@/pabx/report/transcription.service';
+import { UserService } from '@/pages/users/user.service';
+import { ServiceEnum } from '@/types/service-enum';
 
 describe('ReportPage', () => {
     let reportServiceSpy: jasmine.SpyObj<ReportService>;
     let accountCodeServiceSpy: jasmine.SpyObj<AccountCodeService>;
+    let transcriptionServiceSpy: jasmine.SpyObj<TranscriptionService>;
+    let services: ServiceEnum[];
 
     const cdrsFixture: Cdr[] = [{ id: 1, disposition: 'ANSWERED' } as Cdr];
 
     beforeEach(() => {
+        services = [ServiceEnum.PABX];
+        transcriptionServiceSpy = jasmine.createSpyObj('TranscriptionService', ['findStatuses']);
+        transcriptionServiceSpy.findStatuses.and.resolveTo([]);
         reportServiceSpy = jasmine.createSpyObj('ReportService', ['findToday', 'findByDateRange', 'findById']);
         reportServiceSpy.findToday.and.resolveTo(cdrsFixture);
         reportServiceSpy.findByDateRange.and.resolveTo(cdrsFixture);
@@ -25,6 +33,8 @@ describe('ReportPage', () => {
             providers: [
                 { provide: ReportService, useValue: reportServiceSpy },
                 { provide: AccountCodeService, useValue: accountCodeServiceSpy },
+                { provide: TranscriptionService, useValue: transcriptionServiceSpy },
+                { provide: UserService, useValue: { hasService: (s: ServiceEnum) => services.includes(s) } },
                 provideRouter([])
             ]
         });
@@ -119,5 +129,69 @@ describe('ReportPage', () => {
         const text = await blob!.text();
         expect(text).toContain(';222;');
         expect(text).not.toContain(';111;');
+    });
+
+    describe('coluna Análise', () => {
+        const manyCdrs = Array.from({ length: 35 }, (_, i) => ({
+            id: i + 1,
+            uniqueId: `u.${i + 1}`,
+            disposition: 'ANSWERED',
+            billableSeconds: 10,
+            startTime: new Date(),
+            userfield: 'OUTBOUND'
+        })) as unknown as Cdr[];
+
+        const nextTick = () => new Promise((resolve) => setTimeout(resolve));
+
+        async function render() {
+            reportServiceSpy.findToday.and.resolveTo(manyCdrs);
+            const fixture = TestBed.createComponent(ReportPage);
+            fixture.autoDetectChanges(true);
+            await fixture.whenStable();
+            await nextTick();
+            await fixture.whenStable();
+            return fixture;
+        }
+
+        const labels = (el: HTMLElement) =>
+            [...el.querySelectorAll('i[role="img"]')].map((i: Element) => i.getAttribute('aria-label'));
+
+        it('sem o serviço IA mostra "Sem análise" sem consultar o vip-ia', async () => {
+            const fixture = await render();
+            expect(fixture.nativeElement.textContent).toContain('Análise');
+            const all = labels(fixture.nativeElement);
+            expect(all.length).toBe(30);
+            expect(all.every((l) => l === 'Sem análise')).toBeTrue();
+            expect(transcriptionServiceSpy.findStatuses).not.toHaveBeenCalled();
+        });
+
+        it('com IA consulta só a página atual e mostra um ícone por estado', async () => {
+            services = [ServiceEnum.IA];
+            transcriptionServiceSpy.findStatuses.and.resolveTo([
+                { cdrUniqueId: 'u.1', recordName: 'r1', status: 'DONE' },
+                { cdrUniqueId: 'u.2', recordName: 'r2', status: 'PROCESSING' }
+            ]);
+            const fixture = await render();
+
+            const ids = transcriptionServiceSpy.findStatuses.calls.mostRecent().args[0];
+            expect(ids.length).toBe(30);
+            expect(ids).not.toContain('u.31');
+            const all = labels(fixture.nativeElement);
+            expect(all.filter((l) => l === 'Análise concluída').length).toBe(1);
+            expect(all.filter((l) => l === 'Análise em andamento').length).toBe(1);
+            expect(all.filter((l) => l === 'Sem análise').length).toBe(28);
+        });
+
+        it('ao trocar de página consulta as chamadas da nova página', async () => {
+            services = [ServiceEnum.IA];
+            const fixture = await render();
+
+            fixture.componentInstance.dt.first = 30;
+            fixture.componentInstance.loadVisibleAnalysis();
+            await nextTick();
+
+            const ids = transcriptionServiceSpy.findStatuses.calls.mostRecent().args[0];
+            expect(ids).toEqual(['u.31', 'u.32', 'u.33', 'u.34', 'u.35']);
+        });
     });
 });

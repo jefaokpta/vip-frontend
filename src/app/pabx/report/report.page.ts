@@ -4,17 +4,29 @@
  */
 
 import {
+    afterNextRender,
     AfterViewInit,
     Component,
     computed,
     effect,
     inject,
+    Injector,
     OnDestroy,
     OnInit,
     signal,
     ViewChild
 } from '@angular/core';
 import { Table, TableModule } from 'primeng/table';
+import { TranscriptionService } from '@/pabx/report/transcription.service';
+import { UserService } from '@/pages/users/user.service';
+import { ServiceEnum } from '@/types/service-enum';
+import {
+    AnalysisIcon,
+    analysisIcon,
+    analysisStateByCdr,
+    CallAnalysisState,
+    visibleUniqueIds
+} from '@/pabx/report/transcription-view';
 import { MessageService } from 'primeng/api';
 import { Card } from 'primeng/card';
 import { ProgressSpinner } from 'primeng/progressspinner';
@@ -203,6 +215,9 @@ interface StatusOption {
                 [globalFilterFields]="['dateLabel', 'displaySrc', 'destination']"
                 [tableStyle]="{ 'min-width': '50rem' }"
                 stripedRows
+                (onPage)="loadVisibleAnalysis()"
+                (onSort)="loadVisibleAnalysis()"
+                (onFilter)="loadVisibleAnalysis()"
             >
                 <ng-template pTemplate="header">
                     <tr>
@@ -222,6 +237,7 @@ interface StatusOption {
                             Custo
                             <p-sortIcon field="cost"></p-sortIcon>
                         </th>
+                        <th class="text-center">Análise</th>
                         <th>Ações</th>
                     </tr>
                 </ng-template>
@@ -249,6 +265,18 @@ interface StatusOption {
                         <td>{{ cdr.costCenter }}</td>
                         <td>{{ formatDuration(cdr.billableSeconds) }}</td>
                         <td>{{ cdr.cost | currency: 'BRL' : true : '1.2-2' }}</td>
+                        <td class="text-center">
+                            @if (analysisFor(cdr.uniqueId); as analysis) {
+                                <i
+                                    [class]="analysis.icon"
+                                    style="font-size: 1.2rem"
+                                    [pTooltip]="analysis.label"
+                                    tooltipPosition="left"
+                                    [attr.aria-label]="analysis.label"
+                                    role="img"
+                                ></i>
+                            }
+                        </td>
                         <td>
                             <p-button
                                 icon="pi pi-search"
@@ -265,7 +293,7 @@ interface StatusOption {
 
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="8">
+                        <td colspan="9">
                             @if (loading()) {
                                 <div class="flex justify-center p-4">
                                     <p-progress-spinner [style]="{ width: '2rem', height: '2rem' }" />
@@ -284,6 +312,14 @@ interface StatusOption {
 })
 export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     private readonly reportState = inject(ReportStateService);
+    private readonly transcriptionService = inject(TranscriptionService);
+    private readonly userService = inject(UserService);
+    private readonly injector = inject(Injector);
+
+    /** Sem o serviço de IA, a coluna Análise mostra "Sem análise" em todas as chamadas e o vip-ia não é consultado. */
+    readonly hasIa = this.userService.hasService(ServiceEnum.IA);
+    /** Estado da análise por uniqueId, só das chamadas já vistas na tabela (fora das linhas para não reordenar o p-table). */
+    readonly analysisByCdr = signal<Map<string, CallAnalysisState>>(new Map());
 
     readonly cdrs = this.reportState.cdrs;
     readonly dateRange = this.reportState.dateRange;
@@ -412,6 +448,11 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
         this.themeSubscription = this.layoutService.configUpdate$.pipe(debounceTime(50)).subscribe(() => {
             this.initChart();
         });
+        // novas linhas (carga, filtro de status/centro de custo): busca a análise da página visível após o render
+        effect(() => {
+            this.tableRows();
+            afterNextRender(() => this.loadVisibleAnalysis(), { injector: this.injector });
+        });
         effect(() => {
             this.filteredCdrs();
             this.isSingleDay();
@@ -486,6 +527,43 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
             this.searchText.set(target.value);
             this.dt.filterGlobal(target.value, 'contains');
         }
+    }
+
+    /** Ícone da coluna Análise; sem ícone enquanto o estado daquela chamada não foi buscado (só com IA). */
+    analysisFor(uniqueId: string): AnalysisIcon | null {
+        if (!this.hasIa) return analysisIcon('NONE');
+        const state = this.analysisByCdr().get(uniqueId);
+        return state ? analysisIcon(state) : null;
+    }
+
+    /**
+     * Busca no vip-ia só as chamadas da página visível (depois de filtro e ordenação), a cada troca de página,
+     * ordenação, filtro e carga. Adiada para o próximo ciclo para ler `first` e a ordem já atualizados pelo p-table.
+     */
+    loadVisibleAnalysis(): void {
+        if (!this.hasIa) return;
+        setTimeout(() => {
+            const ids = visibleUniqueIds(this.dt);
+            if (ids.length === 0) return;
+            this.transcriptionService
+                .findStatuses(ids)
+                .then((records) => {
+                    const found = analysisStateByCdr(records);
+                    this.analysisByCdr.update((current) => {
+                        const next = new Map(current);
+                        for (const id of ids) next.set(id, found.get(id) ?? 'NONE');
+                        return next;
+                    });
+                })
+                .catch(() =>
+                    this.messageService.add({
+                        severity: 'error',
+                        summary: 'Erro ao carregar o estado das análises',
+                        detail: 'Tente novamente mais tarde.',
+                        life: 10_000
+                    })
+                );
+        });
     }
 
     protected readonly formatDuration = formatDuration;
