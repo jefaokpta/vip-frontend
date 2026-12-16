@@ -1,3 +1,4 @@
+import {ServiceEnum} from '@/types/service-enum';
 import {Component, OnInit} from '@angular/core';
 import {CommonModule} from '@angular/common';
 import {RouterModule} from '@angular/router';
@@ -201,6 +202,19 @@ export class AppMenu implements OnInit {
                     ]
                 },
                 {
+                    label: 'IA',
+                    icon: 'pi pi-fw pi-sparkles',
+                    roles: [RoleEnum.ROLE_COMPANY_ADMIN],
+                    service: ServiceEnum.IA,
+                    items: [
+                        {
+                            label: 'Agentes',
+                            icon: 'pi pi-fw pi-android',
+                            routerLink: ['/ia/agents']
+                        }
+                    ]
+                },
+                {
                     label: 'Video Chamadas',
                     icon: 'pi pi-fw pi-video',
                     module: ModuleEnum.VIDEO,
@@ -312,6 +326,11 @@ export class AppMenu implements OnInit {
 
             // Se o usuário não tem o módulo do item, exclui imediatamente
             if (item['module'] && !this.userService.hasModule(item['module'])) {
+                return false;
+            }
+
+            // Se a empresa não tem o serviço do item, exclui imediatamente
+            if (item['service'] && !this.userService.hasService(item['service'])) {
                 return false;
             }
 

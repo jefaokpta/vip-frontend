@@ -5,15 +5,20 @@ import { AppMenu } from '@/layout/components/app.menu';
 import { UserService } from '@/pages/users/user.service';
 import { RoleEnum } from '@/types/role-enum';
 import { ModuleEnum } from '@/types/module-enum';
+import { ServiceEnum } from '@/types/service-enum';
 
 describe('AppMenu', () => {
-    function buildMenu(roles: RoleEnum[], modules: ModuleEnum[]): MenuItem[] {
+    function buildMenu(roles: RoleEnum[], modules: ModuleEnum[], services: ServiceEnum[] = []): MenuItem[] {
         TestBed.configureTestingModule({
             providers: [
                 provideRouter([]),
                 {
                     provide: UserService,
-                    useValue: { getUser: () => ({ roles }), hasModule: (m: ModuleEnum) => modules.includes(m) }
+                    useValue: {
+                        getUser: () => ({ roles }),
+                        hasModule: (m: ModuleEnum) => modules.includes(m),
+                        hasService: (s: ServiceEnum) => services.includes(s)
+                    }
                 }
             ]
         });
@@ -89,5 +94,19 @@ describe('AppMenu', () => {
         expect(labels(buildMenu(USER, []))).not.toContain('Financeiro');
         TestBed.resetTestingModule();
         expect(labels(buildMenu([...USER, RoleEnum.ROLE_SAAS_FINANCE], []))).toContain('Financeiro');
+    });
+
+    it('admin com serviço IA vê IA e Agentes', () => {
+        const all = labels(buildMenu(ADMIN, [], [ServiceEnum.IA]));
+        expect(all).toContain('IA');
+        expect(all).toContain('Agentes');
+    });
+
+    it('admin sem serviço IA não vê IA', () => {
+        expect(labels(buildMenu(ADMIN, [ModuleEnum.PABX], [ServiceEnum.PABX]))).not.toContain('IA');
+    });
+
+    it('supervisor com serviço IA não vê IA', () => {
+        expect(labels(buildMenu(SUPERVISOR, [ModuleEnum.PABX], [ServiceEnum.IA]))).not.toContain('IA');
     });
 });
