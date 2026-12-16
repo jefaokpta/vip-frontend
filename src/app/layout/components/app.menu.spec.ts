@@ -96,10 +96,25 @@ describe('AppMenu', () => {
         expect(labels(buildMenu([...USER, RoleEnum.ROLE_SAAS_FINANCE], []))).toContain('Financeiro');
     });
 
-    it('admin com serviço IA vê IA e Agentes', () => {
+    it('admin com serviço IA vê IA e Agentes, sem System Prompt e Modelos LLM', () => {
         const all = labels(buildMenu(ADMIN, [], [ServiceEnum.IA]));
         expect(all).toContain('IA');
         expect(all).toContain('Agentes');
+        expect(all).not.toContain('System Prompt');
+        expect(all).not.toContain('Modelos LLM');
+    });
+
+    it('SAAS_SUPPORT sem serviço IA vê System Prompt e Modelos LLM, sem Agentes', () => {
+        const all = labels(buildMenu([...ADMIN, RoleEnum.ROLE_SAAS_SUPPORT], [], []));
+        expect(all).toContain('IA');
+        expect(all).toContain('System Prompt');
+        expect(all).toContain('Modelos LLM');
+        expect(all).not.toContain('Agentes');
+    });
+
+    it('SAAS_SUPPORT com serviço IA vê os três itens de IA', () => {
+        const all = labels(buildMenu([...ADMIN, RoleEnum.ROLE_SAAS_SUPPORT], [], [ServiceEnum.IA]));
+        expect(all).toEqual(jasmine.arrayContaining(['Agentes', 'System Prompt', 'Modelos LLM']));
     });
 
     it('admin sem serviço IA não vê IA', () => {

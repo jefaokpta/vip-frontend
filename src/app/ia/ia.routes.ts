@@ -6,6 +6,8 @@ import { RoleEnum } from '@/types/role-enum';
 import { ServiceEnum } from '@/types/service-enum';
 import { AgentsPage } from '@/ia/agents.page';
 import { AgentFormPage } from '@/ia/agent-form.page';
+import { PlatformPromptPage } from '@/ia/platform-prompt.page';
+import { LlmModelsPage } from '@/ia/llm-models.page';
 
 /** Só empresas com o serviço IA ativo acessam as telas de IA. */
 const iaServiceGuard: CanActivateFn = () =>
@@ -35,5 +37,17 @@ export default [
         component: AgentFormPage,
         canActivate: [iaServiceGuard, roleGuard(RoleEnum.ROLE_COMPANY_ADMIN)],
         data: { breadcrumb: 'Agentes > Visualizar', mode: 'view' }
+    },
+    {
+        path: 'platform-prompt',
+        component: PlatformPromptPage,
+        canActivate: [roleGuard(RoleEnum.ROLE_SAAS_SUPPORT)],
+        data: { breadcrumb: 'IA > System Prompt' }
+    },
+    {
+        path: 'llm-models',
+        component: LlmModelsPage,
+        canActivate: [roleGuard(RoleEnum.ROLE_SAAS_SUPPORT)],
+        data: { breadcrumb: 'IA > Modelos LLM' }
     }
 ] as Routes;

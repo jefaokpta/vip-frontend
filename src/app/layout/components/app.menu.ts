@@ -204,13 +204,25 @@ export class AppMenu implements OnInit {
                 {
                     label: 'IA',
                     icon: 'pi pi-fw pi-sparkles',
-                    roles: [RoleEnum.ROLE_COMPANY_ADMIN],
-                    service: ServiceEnum.IA,
                     items: [
                         {
                             label: 'Agentes',
                             icon: 'pi pi-fw pi-android',
+                            roles: [RoleEnum.ROLE_COMPANY_ADMIN],
+                            service: ServiceEnum.IA,
                             routerLink: ['/ia/agents']
+                        },
+                        {
+                            label: 'System Prompt',
+                            icon: 'pi pi-fw pi-comment',
+                            roles: [RoleEnum.ROLE_SAAS_SUPPORT],
+                            routerLink: ['/ia/platform-prompt']
+                        },
+                        {
+                            label: 'Modelos LLM',
+                            icon: 'pi pi-fw pi-server',
+                            roles: [RoleEnum.ROLE_SAAS_SUPPORT],
+                            routerLink: ['/ia/llm-models']
                         }
                     ]
                 },
