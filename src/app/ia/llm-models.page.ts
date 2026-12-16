@@ -6,7 +6,6 @@ import { Card } from 'primeng/card';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Toast } from 'primeng/toast';
-import { Tooltip } from 'primeng/tooltip';
 import { PlatformService } from '@/ia/platform.service';
 
 export const MAX_MODELS = 3;
@@ -25,7 +24,7 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
     selector: 'p-llm-models-page',
     standalone: true,
     providers: [MessageService],
-    imports: [Button, Card, InputText, Message, ReactiveFormsModule, Toast, Tooltip],
+    imports: [Button, Card, InputText, Message, ReactiveFormsModule, Toast],
     template: `
         <p-card>
             <ng-template #title>
