@@ -11,6 +11,8 @@ const OWN: Agent = {
     description: null,
     prompt: 'p',
     outputType: 'TEXT',
+    outputLabels: null,
+    outputSchema: null,
     visibility: 'PRIVATE',
     version: 1,
     active: true,
@@ -95,6 +97,8 @@ describe('AgentsPage', () => {
             description: null,
             prompt: 'faça',
             outputType: 'TEXT',
+            outputLabels: null,
+            outputSchema: null,
             visibility: 'PRIVATE',
             active: true
         });
@@ -159,5 +163,31 @@ describe('AgentsPage', () => {
         await page.remove(OWN);
         expect(service.delete).toHaveBeenCalledWith(1);
         expect(service.list).toHaveBeenCalledTimes(2);
+    });
+
+    it('editar agente LABELS preserva outputType, outputLabels e outputSchema', async () => {
+        const labels: Agent = { ...OWN, outputType: 'LABELS', outputLabels: '["a","b"]', outputSchema: null };
+        await setup([labels]);
+        service.update.and.resolveTo(labels);
+        page.openEdit(labels);
+        page.form.name = 'Renomeado';
+        await page.save();
+        expect(service.update).toHaveBeenCalledWith(
+            1,
+            jasmine.objectContaining({
+                name: 'Renomeado',
+                outputType: 'LABELS',
+                outputLabels: '["a","b"]',
+                outputSchema: null
+            })
+        );
+    });
+
+    it('agente inativo com automático ligado permite desligar', async () => {
+        await setup([{ ...INACTIVE, autoEnabled: true }]);
+        await fixture.whenStable();
+        fixture.detectChanges();
+        const toggle = row(3).querySelector('p-toggleswitch input') as HTMLInputElement;
+        expect(toggle.disabled).toBeFalse();
     });
 });

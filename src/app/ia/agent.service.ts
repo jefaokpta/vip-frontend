@@ -42,7 +42,9 @@ export class AgentService {
             name: `Cópia de ${agent.name}`,
             description: agent.description,
             prompt: agent.prompt,
-            outputType: 'TEXT',
+            outputType: agent.outputType,
+            outputLabels: agent.outputLabels,
+            outputSchema: agent.outputSchema,
             visibility: 'PRIVATE',
             active: true
         });

@@ -84,7 +84,7 @@ const EMPTY_FORM: AgentForm = { name: '', description: '', prompt: '', visibilit
                         <td>
                             <p-toggleswitch
                                 [ngModel]="agent.autoEnabled"
-                                [disabled]="!agent.active"
+                                [disabled]="!agent.active && !agent.autoEnabled"
                                 (ngModelChange)="toggleAuto(agent, $event)"
                                 pTooltip="Executar ao fim de cada transcrição"
                             />
@@ -215,6 +215,8 @@ export class AgentsPage implements OnInit {
     readonly dialogVisible = signal(false);
     readonly readOnly = signal(false);
     readonly editingId = signal<number | null>(null);
+    /** Agente aberto no dialog; null em "Novo agente". Fonte do tipo de saída preservado no update. */
+    private editing: Agent | null = null;
     readonly dialogTitle = signal('');
     form: AgentForm = { ...EMPTY_FORM };
 
@@ -249,11 +251,11 @@ export class AgentsPage implements OnInit {
     }
 
     openEdit(agent: Agent) {
-        this.openDialog('Editar agente', agent.id, this.toForm(agent), false);
+        this.openDialog('Editar agente', agent, this.toForm(agent), false);
     }
 
     openView(agent: Agent) {
-        this.openDialog(agent.name, agent.id, this.toForm(agent), true);
+        this.openDialog(agent.name, agent, this.toForm(agent), true);
     }
 
     canSave(): boolean {
@@ -266,7 +268,9 @@ export class AgentsPage implements OnInit {
             name: this.form.name.trim(),
             description: this.form.description.trim() || null,
             prompt: this.form.prompt,
-            outputType: 'TEXT',
+            outputType: this.editing?.outputType ?? 'TEXT',
+            outputLabels: this.editing?.outputLabels ?? null,
+            outputSchema: this.editing?.outputSchema ?? null,
             visibility: this.form.visibility,
             active: this.form.active
         };
@@ -329,7 +333,9 @@ export class AgentsPage implements OnInit {
         }
     }
 
-    private openDialog(title: string, id: number | null, form: AgentForm, readOnly: boolean) {
+    private openDialog(title: string, agent: Agent | null, form: AgentForm, readOnly: boolean) {
+        this.editing = agent;
+        const id = agent?.id ?? null;
         this.dialogTitle.set(title);
         this.editingId.set(id);
         this.form = form;

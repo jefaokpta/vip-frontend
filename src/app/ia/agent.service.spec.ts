@@ -13,6 +13,8 @@ export const AGENT: Agent = {
     description: 'Resume a chamada',
     prompt: 'Resuma',
     outputType: 'TEXT',
+    outputLabels: null,
+    outputSchema: null,
     visibility: 'PUBLIC',
     version: 1,
     active: true,
@@ -38,6 +40,8 @@ describe('AgentService', () => {
         description: null,
         prompt: 'p',
         outputType: 'TEXT',
+        outputLabels: null,
+        outputSchema: null,
         visibility: 'PRIVATE',
         active: true
     };
@@ -97,6 +101,8 @@ describe('AgentService', () => {
             description: 'Resume a chamada',
             prompt: 'Resuma',
             outputType: 'TEXT',
+            outputLabels: null,
+            outputSchema: null,
             visibility: 'PRIVATE',
             active: true
         });

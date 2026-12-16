@@ -7,6 +7,8 @@ export interface Agent {
     readonly description: string | null;
     readonly prompt: string;
     readonly outputType: string;
+    readonly outputLabels: string | null;
+    readonly outputSchema: string | null;
     readonly visibility: AgentVisibility;
     readonly version: number;
     readonly active: boolean;
@@ -15,12 +17,17 @@ export interface Agent {
     readonly autoEnabled: boolean;
 }
 
-/** Criação/edição. Modelos LLM são da plataforma e não fazem parte do request. */
+/**
+ * Criação/edição. Modelos LLM são da plataforma e não fazem parte do request.
+ * A tela só cria agentes TEXT, mas preserva o tipo de saída de agentes existentes (o PUT do vip-ia sobrescreve tudo).
+ */
 export interface AgentRequest {
     name: string;
     description: string | null;
     prompt: string;
-    outputType: 'TEXT';
+    outputType: string;
+    outputLabels: string | null;
+    outputSchema: string | null;
     visibility: AgentVisibility;
     active: boolean;
 }
