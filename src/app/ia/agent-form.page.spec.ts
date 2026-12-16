@@ -18,7 +18,8 @@ const LABELS: Agent = {
     active: true,
     platform: false,
     editable: true,
-    autoEnabled: false
+    autoEnabled: false,
+    autoDirection: null
 };
 
 describe('AgentFormPage', () => {

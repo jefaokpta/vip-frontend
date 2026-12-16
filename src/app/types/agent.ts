@@ -1,5 +1,8 @@
 export type AgentVisibility = 'PRIVATE' | 'PUBLIC';
 
+/** Em quais chamadas o automático roda: entrada, saída ou ambas. */
+export type AutoDirection = 'INBOUND' | 'OUTBOUND' | 'BOTH';
+
 /** Agente de IA como o vip-ia devolve; `editable` só é true para a empresa dona. */
 export interface Agent {
     readonly id: number;
@@ -15,6 +18,8 @@ export interface Agent {
     readonly platform: boolean;
     readonly editable: boolean;
     readonly autoEnabled: boolean;
+    /** null quando o automático está desligado. */
+    readonly autoDirection: AutoDirection | null;
 }
 
 /**

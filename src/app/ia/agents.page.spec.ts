@@ -20,7 +20,8 @@ const OWN: Agent = {
     active: true,
     platform: false,
     editable: true,
-    autoEnabled: false
+    autoEnabled: false,
+    autoDirection: null
 };
 const FOREIGN: Agent = { ...OWN, id: 2, name: 'Agente alheio', visibility: 'PUBLIC', editable: false };
 const INACTIVE: Agent = { ...OWN, id: 3, name: 'Inativo', active: false };
@@ -69,30 +70,50 @@ describe('AgentsPage', () => {
         expect(buttonLabels(row(1))).toEqual(jasmine.arrayWithExactContents(['Editar', 'Excluir']));
     });
 
-    it('toggle automático chama enableAuto', async () => {
+    it('escolher Entrada liga o automático só para chamadas de entrada', async () => {
         await setup([OWN]);
         service.enableAuto.and.resolveTo();
-        await page.toggleAuto(OWN, true);
-        expect(service.enableAuto).toHaveBeenCalledWith(1);
+        await page.changeAuto(OWN, 'INBOUND');
+        expect(service.enableAuto).toHaveBeenCalledWith(1, 'INBOUND');
+        expect(page.agents()[0].autoDirection).toBe('INBOUND');
         expect(page.agents()[0].autoEnabled).toBeTrue();
     });
 
-    it('toggle automático em erro reverte e mostra toast', async () => {
-        await setup([OWN]);
+    it('escolher Desligado chama disableAuto', async () => {
+        const on: Agent = { ...OWN, autoEnabled: true, autoDirection: 'BOTH' };
+        await setup([on]);
+        service.disableAuto.and.resolveTo();
+        await page.changeAuto(on, null);
+        expect(service.disableAuto).toHaveBeenCalledWith(1);
+        expect(page.agents()[0].autoEnabled).toBeFalse();
+        expect(page.agents()[0].autoDirection).toBeNull();
+    });
+
+    it('erro ao mudar o automático volta a direção anterior e mostra toast', async () => {
+        const on: Agent = { ...OWN, autoEnabled: true, autoDirection: 'OUTBOUND' };
+        await setup([on]);
         const toast = fixture.debugElement.injector.get(MessageService);
         spyOn(toast, 'add');
         service.enableAuto.and.rejectWith(new Error('403'));
-        await page.toggleAuto(OWN, true);
-        expect(page.agents()[0].autoEnabled).toBeFalse();
+        await page.changeAuto(on, 'INBOUND');
+        expect(page.agents()[0].autoDirection).toBe('OUTBOUND');
         expect(toast.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error' }));
     });
 
-    it('toggle desabilitado para agente inativo', async () => {
+    it('agente inativo desligado não permite ligar', async () => {
         await setup([INACTIVE]);
-        await fixture.whenStable();
-        fixture.detectChanges();
-        const toggle = row(3).querySelector('p-toggleswitch input') as HTMLInputElement;
-        expect(toggle.disabled).toBeTrue();
+        expect(page.autoOptions(INACTIVE).map((o) => o.value)).toEqual([null]);
+    });
+
+    it('agente inativo com automático ligado só permite desligar', async () => {
+        const on: Agent = { ...INACTIVE, autoEnabled: true, autoDirection: 'INBOUND' };
+        await setup([on]);
+        expect(page.autoOptions(on).map((o) => o.value)).toEqual([null, 'INBOUND']);
+    });
+
+    it('agente ativo oferece as quatro opções', async () => {
+        await setup([OWN]);
+        expect(page.autoOptions(OWN).map((o) => o.label)).toEqual(['Desligado', 'Entrada', 'Saída', 'Entrada e saída']);
     });
 
     it('excluir confirmado chama delete e recarrega', async () => {
@@ -101,14 +122,6 @@ describe('AgentsPage', () => {
         await page.remove(OWN);
         expect(service.delete).toHaveBeenCalledWith(1);
         expect(service.list).toHaveBeenCalledTimes(2);
-    });
-
-    it('agente inativo com automático ligado permite desligar', async () => {
-        await setup([{ ...INACTIVE, autoEnabled: true }]);
-        await fixture.whenStable();
-        fixture.detectChanges();
-        const toggle = row(3).querySelector('p-toggleswitch input') as HTMLInputElement;
-        expect(toggle.disabled).toBeFalse();
     });
 
     it('links de Novo, Editar e Visualizar apontam para as páginas do formulário', async () => {

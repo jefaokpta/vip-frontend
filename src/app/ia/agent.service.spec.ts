@@ -20,7 +20,8 @@ export const AGENT: Agent = {
     active: true,
     platform: false,
     editable: false,
-    autoEnabled: false
+    autoEnabled: false,
+    autoDirection: null
 };
 
 describe('AgentService', () => {
@@ -87,10 +88,11 @@ describe('AgentService', () => {
         await p;
     });
 
-    it('enableAuto faz PUT e disableAuto faz DELETE em /agents/{id}/auto', async () => {
-        const p1 = service.enableAuto(7);
+    it('enableAuto faz PUT com a direção e disableAuto faz DELETE em /agents/{id}/auto', async () => {
+        const p1 = service.enableAuto(7, 'INBOUND');
         const r1 = http.expectOne(`${URL}/7/auto`);
         expect(r1.request.method).toBe('PUT');
+        expect(r1.request.body).toEqual({ direction: 'INBOUND' });
         r1.flush(null);
         await p1;
         const p2 = service.disableAuto(7);

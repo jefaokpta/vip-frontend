@@ -8,17 +8,29 @@ import { ConfirmDialog } from 'primeng/confirmdialog';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
 import { Toast } from 'primeng/toast';
-import { ToggleSwitch } from 'primeng/toggleswitch';
+import { Select } from 'primeng/select';
 import { Tooltip } from 'primeng/tooltip';
 import { AgentService } from '@/ia/agent.service';
-import { Agent } from '@/types/agent';
+import { Agent, AutoDirection } from '@/types/agent';
+
+interface AutoOption {
+    label: string;
+    value: AutoDirection | null;
+}
+
+const AUTO_OPTIONS: AutoOption[] = [
+    { label: 'Desligado', value: null },
+    { label: 'Entrada', value: 'INBOUND' },
+    { label: 'Saída', value: 'OUTBOUND' },
+    { label: 'Entrada e saída', value: 'BOTH' }
+];
 
 /** CRUD dos agentes de IA visíveis para a empresa. Agentes de outras empresas são só leitura, mas podem ser copiados. */
 @Component({
     selector: 'p-agents-page',
     standalone: true,
     providers: [ConfirmationService, MessageService],
-    imports: [Button, Card, ConfirmDialog, FormsModule, RouterLink, TableModule, Tag, Toast, ToggleSwitch, Tooltip],
+    imports: [Button, Card, ConfirmDialog, FormsModule, RouterLink, TableModule, Tag, Select, Toast, Tooltip],
     template: `
         <p-card>
             <ng-template #title>
@@ -55,11 +67,15 @@ import { Agent } from '@/types/agent';
                             />
                         </td>
                         <td>
-                            <p-toggleswitch
-                                [ngModel]="agent.autoEnabled"
-                                [disabled]="!agent.active && !agent.autoEnabled"
-                                (ngModelChange)="toggleAuto(agent, $event)"
-                                pTooltip="Executar ao fim de cada transcrição"
+                            <p-select
+                                [options]="autoOptions(agent)"
+                                optionLabel="label"
+                                optionValue="value"
+                                [ngModel]="agent.autoDirection"
+                                (ngModelChange)="changeAuto(agent, $event)"
+                                appendTo="body"
+                                styleClass="w-44"
+                                [attr.aria-label]="'Automático de ' + agent.name"
                             />
                         </td>
                         <td class="text-right">
@@ -135,13 +151,22 @@ export class AgentsPage implements OnInit {
         }
     }
 
-    async toggleAuto(agent: Agent, enabled: boolean) {
-        this.setAuto(agent.id, enabled);
+    /** Opções do automático; agente inativo não pode ser ligado, só desligado (mantém a direção atual visível). */
+    autoOptions(agent: Agent): AutoOption[] {
+        if (agent.active) return AUTO_OPTIONS;
+        return AUTO_OPTIONS.filter((o) => o.value === null || o.value === agent.autoDirection);
+    }
+
+    /** `null` desliga; uma direção liga ou troca a direção. Em erro, volta ao valor anterior. */
+    async changeAuto(agent: Agent, direction: AutoDirection | null) {
+        const previous = this.agents().find((a) => a.id === agent.id)?.autoDirection ?? null;
+        if (direction === previous) return;
+        this.setAuto(agent.id, direction);
         try {
-            if (enabled) await this.agentService.enableAuto(agent.id);
+            if (direction) await this.agentService.enableAuto(agent.id, direction);
             else await this.agentService.disableAuto(agent.id);
         } catch {
-            this.setAuto(agent.id, !enabled);
+            this.setAuto(agent.id, previous);
             this.error('Não foi possível alterar o automático.');
         }
     }
@@ -178,8 +203,10 @@ export class AgentsPage implements OnInit {
         }
     }
 
-    private setAuto(id: number, autoEnabled: boolean) {
-        this.agents.update((list) => list.map((a) => (a.id === id ? { ...a, autoEnabled } : a)));
+    private setAuto(id: number, autoDirection: AutoDirection | null) {
+        this.agents.update((list) =>
+            list.map((a) => (a.id === id ? { ...a, autoDirection, autoEnabled: autoDirection !== null } : a))
+        );
     }
 
     private success(detail: string) {

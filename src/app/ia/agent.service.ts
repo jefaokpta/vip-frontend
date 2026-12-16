@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { executeRequest, httpHeaders } from '@/util/utils';
-import { Agent, AgentRequest } from '@/types/agent';
+import { Agent, AgentRequest, AutoDirection } from '@/types/agent';
 
 const TIMEOUT = 10_000;
 
@@ -32,8 +32,9 @@ export class AgentService {
         return executeRequest(this.http.delete<void>(`${this.url}/${id}`, httpHeaders()), TIMEOUT);
     }
 
-    enableAuto(id: number): Promise<void> {
-        return executeRequest(this.http.put<void>(`${this.url}/${id}/auto`, null, httpHeaders()), TIMEOUT);
+    /** Liga o automático (ou troca a direção, se já estiver ligado). */
+    enableAuto(id: number, direction: AutoDirection): Promise<void> {
+        return executeRequest(this.http.put<void>(`${this.url}/${id}/auto`, { direction }, httpHeaders()), TIMEOUT);
     }
 
     disableAuto(id: number): Promise<void> {
