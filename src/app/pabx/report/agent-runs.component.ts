@@ -19,6 +19,9 @@ export function renderMarkdown(text: string | null | undefined): string {
     standalone: true,
     imports: [Panel],
     template: `
+        @if (visibleRuns.length > 0) {
+            <h3 class="font-semibold text-lg mb-3">Análise de Agentes</h3>
+        }
         @for (run of visibleRuns; track run.id) {
             <p-panel
                 [header]="run.agentName"

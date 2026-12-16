@@ -81,4 +81,14 @@ describe('AgentRunsComponent', () => {
         expect(el.querySelector('script')).toBeNull();
         expect(el.querySelector('img')?.getAttribute('onerror') ?? null).toBeNull();
     });
+
+    it('mostra o título "Análise de Agentes" quando há resultados', () => {
+        const el = render([run({})]);
+        expect(el.querySelector('h3')?.textContent?.trim()).toBe('Análise de Agentes');
+    });
+
+    it('sem resultados visíveis não mostra o título', () => {
+        const el = render([run({ status: 'FAILED' })]);
+        expect(el.querySelector('h3')).toBeNull();
+    });
 });
