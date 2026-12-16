@@ -9,9 +9,10 @@ describe('PlatformPromptPage', () => {
     let page: PlatformPromptPage;
     let service: jasmine.SpyObj<PlatformService>;
 
-    async function setup() {
+    async function setup(loadError = false) {
         service = jasmine.createSpyObj<PlatformService>('PlatformService', ['getPrompt', 'savePrompt']);
-        service.getPrompt.and.resolveTo('Responda sempre em português do Brasil.');
+        if (loadError) service.getPrompt.and.rejectWith(new Error('timeout'));
+        else service.getPrompt.and.resolveTo('Responda sempre em português do Brasil.');
         await TestBed.configureTestingModule({
             imports: [PlatformPromptPage],
             providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
@@ -62,5 +63,12 @@ describe('PlatformPromptPage', () => {
         fixture.detectChanges();
         expect(text()).toContain('Erro ao salvar o system prompt');
         expect(page.content.value).toBe('meu texto');
+    });
+
+    it('falha ao carregar bloqueia o Salvar para não apagar o prompt global', async () => {
+        await setup(true);
+        expect(page.canSave()).toBeFalse();
+        await page.save();
+        expect(service.savePrompt).not.toHaveBeenCalled();
     });
 });

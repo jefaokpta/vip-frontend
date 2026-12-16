@@ -50,7 +50,7 @@ export const MAX_PROMPT_LENGTH = 10_000;
                     label="Salvar"
                     icon="pi pi-save"
                     [loading]="pending()"
-                    [disabled]="content.invalid || pending() || loading()"
+                    [disabled]="!canSave()"
                     (onClick)="save()"
                 />
             </div>
@@ -67,6 +67,8 @@ export class PlatformPromptPage implements OnInit {
     readonly loading = signal(true);
     readonly pending = signal(false);
     readonly showError = signal(false);
+    /** Sem carregar o texto atual, salvar gravaria vazio e desligaria o prefixo para todas as empresas. */
+    readonly loadFailed = signal(false);
 
     constructor(
         private readonly platformService: PlatformService,
@@ -77,14 +79,19 @@ export class PlatformPromptPage implements OnInit {
         try {
             this.content.setValue(await this.platformService.getPrompt());
         } catch {
+            this.loadFailed.set(true);
             this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível carregar.' });
         } finally {
             this.loading.set(false);
         }
     }
 
+    canSave(): boolean {
+        return !this.loading() && !this.loadFailed() && !this.pending() && this.content.valid;
+    }
+
     async save() {
-        if (this.content.invalid) return;
+        if (!this.canSave()) return;
         this.pending.set(true);
         this.showError.set(false);
         try {

@@ -14,9 +14,10 @@ describe('LlmModelsPage', () => {
     let page: LlmModelsPage;
     let service: jasmine.SpyObj<PlatformService>;
 
-    async function setup(models: LlmModel[] = MODELS) {
+    async function setup(models: LlmModel[] | Error = MODELS) {
         service = jasmine.createSpyObj<PlatformService>('PlatformService', ['listModels', 'saveModels']);
-        service.listModels.and.resolveTo(models);
+        if (models instanceof Error) service.listModels.and.rejectWith(models);
+        else service.listModels.and.resolveTo(models);
         await TestBed.configureTestingModule({
             imports: [LlmModelsPage],
             providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
@@ -87,5 +88,25 @@ describe('LlmModelsPage', () => {
         fixture.detectChanges();
         expect(text()).toContain('Erro ao salvar os modelos');
         expect(values().length).toBe(2);
+    });
+
+    it('falha ao carregar bloqueia o Salvar para não substituir a lista', async () => {
+        await setup(new Error('timeout'));
+        page.models.at(0).setValue('um/modelo');
+        expect(page.canSave()).toBeFalse();
+        await page.save();
+        expect(service.saveModels).not.toHaveBeenCalled();
+    });
+
+    it('antes de carregar o Salvar fica bloqueado', () => {
+        service = jasmine.createSpyObj<PlatformService>('PlatformService', ['listModels', 'saveModels']);
+        service.listModels.and.returnValue(new Promise(() => undefined));
+        TestBed.configureTestingModule({
+            imports: [LlmModelsPage],
+            providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
+        });
+        const f = TestBed.createComponent(LlmModelsPage);
+        f.detectChanges();
+        expect(f.componentInstance.canSave()).toBeFalse();
     });
 });

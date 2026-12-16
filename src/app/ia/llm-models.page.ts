@@ -91,7 +91,7 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
                     label="Salvar"
                     icon="pi pi-save"
                     [loading]="pending()"
-                    [disabled]="models.invalid || pending()"
+                    [disabled]="!canSave()"
                     (onClick)="save()"
                 />
             </div>
@@ -106,6 +106,9 @@ export class LlmModelsPage implements OnInit {
     readonly models = new FormArray<FormControl<string>>([], { validators: [noDuplicates] });
     readonly pending = signal(false);
     readonly showError = signal(false);
+    readonly loading = signal(true);
+    /** Sem a lista atual, salvar substituiria os modelos da plataforma pelo que foi digitado. */
+    readonly loadFailed = signal(false);
 
     constructor(
         private readonly platformService: PlatformService,
@@ -117,9 +120,16 @@ export class LlmModelsPage implements OnInit {
             const list = await this.platformService.listModels();
             this.setModels([...list].sort((a, b) => a.priority - b.priority).map((m) => m.model));
         } catch {
+            this.loadFailed.set(true);
             this.setModels([]);
             this.messageService.add({ severity: 'error', summary: 'Erro', detail: 'Não foi possível carregar.' });
+        } finally {
+            this.loading.set(false);
         }
+    }
+
+    canSave(): boolean {
+        return !this.loading() && !this.loadFailed() && !this.pending() && this.models.length > 0 && this.models.valid;
     }
 
     canAdd(): boolean {
@@ -144,7 +154,7 @@ export class LlmModelsPage implements OnInit {
     }
 
     async save() {
-        if (this.models.invalid) return;
+        if (!this.canSave()) return;
         this.pending.set(true);
         this.showError.set(false);
         try {
