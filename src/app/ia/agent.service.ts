@@ -1,0 +1,50 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { executeRequest, httpHeaders } from '@/util/utils';
+import { Agent, AgentRequest } from '@/types/agent';
+
+const TIMEOUT = 10_000;
+
+@Injectable({ providedIn: 'root' })
+export class AgentService {
+    private readonly url = `${environment.IA_BACKEND_URL}/agents`;
+
+    constructor(private readonly http: HttpClient) {}
+
+    list(): Promise<Agent[]> {
+        return executeRequest(this.http.get<Agent[]>(this.url, httpHeaders()), TIMEOUT);
+    }
+
+    create(request: AgentRequest): Promise<Agent> {
+        return executeRequest(this.http.post<Agent>(this.url, request, httpHeaders()), TIMEOUT);
+    }
+
+    update(id: number, request: AgentRequest): Promise<Agent> {
+        return executeRequest(this.http.put<Agent>(`${this.url}/${id}`, request, httpHeaders()), TIMEOUT);
+    }
+
+    delete(id: number): Promise<void> {
+        return executeRequest(this.http.delete<void>(`${this.url}/${id}`, httpHeaders()), TIMEOUT);
+    }
+
+    enableAuto(id: number): Promise<void> {
+        return executeRequest(this.http.put<void>(`${this.url}/${id}/auto`, null, httpHeaders()), TIMEOUT);
+    }
+
+    disableAuto(id: number): Promise<void> {
+        return executeRequest(this.http.delete<void>(`${this.url}/${id}/auto`, httpHeaders()), TIMEOUT);
+    }
+
+    /** Cópia própria (privada e editável) de um agente visível, como um de outra empresa. */
+    copy(agent: Agent): Promise<Agent> {
+        return this.create({
+            name: `Cópia de ${agent.name}`,
+            description: agent.description,
+            prompt: agent.prompt,
+            outputType: 'TEXT',
+            visibility: 'PRIVATE',
+            active: true
+        });
+    }
+}
