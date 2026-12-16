@@ -1,0 +1,91 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { LlmModelsPage } from '@/ia/llm-models.page';
+import { PlatformService } from '@/ia/platform.service';
+import { LlmModel } from '@/types/platform';
+
+const MODELS: LlmModel[] = [
+    { model: 'meta/muse-ember-1.1', priority: 1, active: true },
+    { model: 'deepseek/deepseek-v4.1-flash', priority: 2, active: true }
+];
+
+describe('LlmModelsPage', () => {
+    let fixture: ComponentFixture<LlmModelsPage>;
+    let page: LlmModelsPage;
+    let service: jasmine.SpyObj<PlatformService>;
+
+    async function setup(models: LlmModel[] = MODELS) {
+        service = jasmine.createSpyObj<PlatformService>('PlatformService', ['listModels', 'saveModels']);
+        service.listModels.and.resolveTo(models);
+        await TestBed.configureTestingModule({
+            imports: [LlmModelsPage],
+            providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
+        }).compileComponents();
+        fixture = TestBed.createComponent(LlmModelsPage);
+        page = fixture.componentInstance;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+    }
+
+    const values = () => page.models.controls.map((c) => c.value);
+    const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    it('carrega os modelos na ordem de prioridade', async () => {
+        await setup([MODELS[1], MODELS[0]].map((m, i) => ({ ...m, priority: 2 - i })));
+        expect(values()).toEqual(['meta/muse-ember-1.1', 'deepseek/deepseek-v4.1-flash']);
+    });
+
+    it('lista vazia no banco começa com uma linha em branco', async () => {
+        await setup([]);
+        expect(values()).toEqual(['']);
+        expect(page.models.invalid).toBeTrue();
+    });
+
+    it('mover para cima troca a ordem', async () => {
+        await setup();
+        page.move(1, -1);
+        expect(values()).toEqual(['deepseek/deepseek-v4.1-flash', 'meta/muse-ember-1.1']);
+    });
+
+    it('adicionar é limitado a 3 modelos', async () => {
+        await setup();
+        page.add();
+        expect(page.models.length).toBe(3);
+        expect(page.canAdd()).toBeFalse();
+        page.add();
+        expect(page.models.length).toBe(3);
+    });
+
+    it('não remove a última linha', async () => {
+        await setup([MODELS[0]]);
+        page.remove(0);
+        expect(page.models.length).toBe(1);
+    });
+
+    it('duplicado com espaços invalida a lista', async () => {
+        await setup();
+        page.models.at(1).setValue(' meta/muse-ember-1.1 ');
+        expect(page.models.invalid).toBeTrue();
+        fixture.detectChanges();
+        expect(text()).toContain('Modelos repetidos');
+    });
+
+    it('salvar envia os slugs sem espaços na ordem da tela', async () => {
+        await setup();
+        service.saveModels.and.resolveTo(MODELS);
+        page.models.at(0).setValue('  meta/muse-ember-1.1 ');
+        page.move(0, 1);
+        await page.save();
+        expect(service.saveModels).toHaveBeenCalledWith(['deepseek/deepseek-v4.1-flash', 'meta/muse-ember-1.1']);
+    });
+
+    it('erro ao salvar mostra mensagem e mantém a lista', async () => {
+        await setup();
+        service.saveModels.and.rejectWith(new Error('400'));
+        await page.save();
+        fixture.detectChanges();
+        expect(text()).toContain('Erro ao salvar os modelos');
+        expect(values().length).toBe(2);
+    });
+});
