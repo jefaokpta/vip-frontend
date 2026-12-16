@@ -1,0 +1,47 @@
+import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { environment } from '../../environments/environment';
+import { executeRequest, httpHeaders } from '@/util/utils';
+import { LlmModel } from '@/types/platform';
+
+const TIMEOUT = 10_000;
+
+/** Configurações de IA globais da plataforma (só SAAS_SUPPORT+): system prompt e modelos LLM. */
+@Injectable({ providedIn: 'root' })
+export class PlatformService {
+    private readonly url = `${environment.IA_BACKEND_URL}/internal`;
+
+    constructor(private readonly http: HttpClient) {}
+
+    async getPrompt(): Promise<string> {
+        const res = await executeRequest(
+            this.http.get<{ content: string }>(`${this.url}/platform-prompt`, httpHeaders()),
+            TIMEOUT
+        );
+        return res.content;
+    }
+
+    async savePrompt(content: string): Promise<string> {
+        const res = await executeRequest(
+            this.http.put<{ content: string }>(`${this.url}/platform-prompt`, { content }, httpHeaders()),
+            TIMEOUT
+        );
+        return res.content;
+    }
+
+    listModels(): Promise<LlmModel[]> {
+        return executeRequest(this.http.get<LlmModel[]>(`${this.url}/llm-models`, httpHeaders()), TIMEOUT);
+    }
+
+    /** Substitui a lista inteira; a ordem do array define a prioridade. */
+    saveModels(models: string[]): Promise<LlmModel[]> {
+        return executeRequest(
+            this.http.put<LlmModel[]>(
+                `${this.url}/llm-models`,
+                models.map((model) => ({ model })),
+                httpHeaders()
+            ),
+            TIMEOUT
+        );
+    }
+}

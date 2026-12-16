@@ -1,0 +1,55 @@
+import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { PlatformService } from '@/ia/platform.service';
+import { environment } from '../../environments/environment';
+
+const BASE = `${environment.IA_BACKEND_URL}/internal`;
+
+describe('PlatformService', () => {
+    let service: PlatformService;
+    let http: HttpTestingController;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+        service = TestBed.inject(PlatformService);
+        http = TestBed.inject(HttpTestingController);
+    });
+
+    afterEach(() => http.verify());
+
+    it('getPrompt faz GET /internal/platform-prompt e devolve o conteúdo', async () => {
+        const p = service.getPrompt();
+        const r = http.expectOne(`${BASE}/platform-prompt`);
+        expect(r.request.method).toBe('GET');
+        r.flush({ content: 'Responda em pt-BR.' });
+        expect(await p).toBe('Responda em pt-BR.');
+    });
+
+    it('savePrompt faz PUT com { content }', async () => {
+        const p = service.savePrompt('novo');
+        const r = http.expectOne(`${BASE}/platform-prompt`);
+        expect(r.request.method).toBe('PUT');
+        expect(r.request.body).toEqual({ content: 'novo' });
+        r.flush({ content: 'novo' });
+        expect(await p).toBe('novo');
+    });
+
+    it('listModels faz GET /internal/llm-models', async () => {
+        const models = [{ model: 'a/b', priority: 1, active: true }];
+        const p = service.listModels();
+        const r = http.expectOne(`${BASE}/llm-models`);
+        expect(r.request.method).toBe('GET');
+        r.flush(models);
+        expect(await p).toEqual(models);
+    });
+
+    it('saveModels faz PUT com a lista na ordem', async () => {
+        const p = service.saveModels(['x/1', 'y/2']);
+        const r = http.expectOne(`${BASE}/llm-models`);
+        expect(r.request.method).toBe('PUT');
+        expect(r.request.body).toEqual([{ model: 'x/1' }, { model: 'y/2' }]);
+        r.flush([]);
+        await p;
+    });
+});
