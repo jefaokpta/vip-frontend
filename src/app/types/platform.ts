@@ -4,3 +4,9 @@ export interface LlmModel {
     readonly priority: number;
     readonly active: boolean;
 }
+
+/** Preço máximo por provedor no OpenRouter, em US$ por milhão de tokens; `null` = sem limite. */
+export interface LlmPriceLimit {
+    maxPromptPrice: number | null;
+    maxCompletionPrice: number | null;
+}

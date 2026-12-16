@@ -15,9 +15,16 @@ describe('LlmModelsPage', () => {
     let service: jasmine.SpyObj<PlatformService>;
 
     async function setup(models: LlmModel[] | Error = MODELS) {
-        service = jasmine.createSpyObj<PlatformService>('PlatformService', ['listModels', 'saveModels']);
+        service = jasmine.createSpyObj<PlatformService>('PlatformService', [
+            'listModels',
+            'saveModels',
+            'getPriceLimit',
+            'savePriceLimit'
+        ]);
         if (models instanceof Error) service.listModels.and.rejectWith(models);
         else service.listModels.and.resolveTo(models);
+        service.getPriceLimit.and.resolveTo({ maxPromptPrice: 0.15, maxCompletionPrice: 0.4 });
+        service.savePriceLimit.and.callFake(async (l) => l);
         await TestBed.configureTestingModule({
             imports: [LlmModelsPage],
             providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
@@ -99,8 +106,14 @@ describe('LlmModelsPage', () => {
     });
 
     it('antes de carregar o Salvar fica bloqueado', () => {
-        service = jasmine.createSpyObj<PlatformService>('PlatformService', ['listModels', 'saveModels']);
+        service = jasmine.createSpyObj<PlatformService>('PlatformService', [
+            'listModels',
+            'saveModels',
+            'getPriceLimit',
+            'savePriceLimit'
+        ]);
         service.listModels.and.returnValue(new Promise(() => undefined));
+        service.getPriceLimit.and.returnValue(new Promise(() => undefined));
         TestBed.configureTestingModule({
             imports: [LlmModelsPage],
             providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
@@ -108,5 +121,35 @@ describe('LlmModelsPage', () => {
         const f = TestBed.createComponent(LlmModelsPage);
         f.detectChanges();
         expect(f.componentInstance.canSave()).toBeFalse();
+    });
+
+    it('carrega o teto de preço de entrada e saída', async () => {
+        await setup();
+        expect(page.priceLimit.value).toEqual({ maxPromptPrice: 0.15, maxCompletionPrice: 0.4 });
+    });
+
+    it('salvar envia modelos e teto de preço', async () => {
+        await setup();
+        service.saveModels.and.resolveTo(MODELS);
+        page.priceLimit.setValue({ maxPromptPrice: 0.1, maxCompletionPrice: 0.35 });
+        await page.save();
+        expect(service.saveModels).toHaveBeenCalled();
+        expect(service.savePriceLimit).toHaveBeenCalledWith({ maxPromptPrice: 0.1, maxCompletionPrice: 0.35 });
+    });
+
+    it('teto vazio é permitido e negativo é inválido', async () => {
+        await setup();
+        page.priceLimit.setValue({ maxPromptPrice: null, maxCompletionPrice: null });
+        expect(page.priceLimit.valid).toBeTrue();
+        page.priceLimit.controls.maxPromptPrice.setValue(-1);
+        expect(page.canSave()).toBeFalse();
+    });
+
+    it('falha ao carregar o teto bloqueia o Salvar', async () => {
+        await setup();
+        service.getPriceLimit.and.rejectWith(new Error('x'));
+        page.loadFailed.set(false);
+        await page.ngOnInit();
+        expect(page.canSave()).toBeFalse();
     });
 });

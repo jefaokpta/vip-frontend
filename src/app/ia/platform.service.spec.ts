@@ -52,4 +52,21 @@ describe('PlatformService', () => {
         r.flush([]);
         await p;
     });
+
+    it('getPriceLimit faz GET /internal/llm-price-limit', async () => {
+        const p = service.getPriceLimit();
+        const r = http.expectOne(`${BASE}/llm-price-limit`);
+        expect(r.request.method).toBe('GET');
+        r.flush({ maxPromptPrice: 0.15, maxCompletionPrice: 0.4 });
+        expect(await p).toEqual({ maxPromptPrice: 0.15, maxCompletionPrice: 0.4 });
+    });
+
+    it('savePriceLimit faz PUT com os dois valores', async () => {
+        const p = service.savePriceLimit({ maxPromptPrice: 0.15, maxCompletionPrice: null });
+        const r = http.expectOne(`${BASE}/llm-price-limit`);
+        expect(r.request.method).toBe('PUT');
+        expect(r.request.body).toEqual({ maxPromptPrice: 0.15, maxCompletionPrice: null });
+        r.flush({ maxPromptPrice: 0.15, maxCompletionPrice: null });
+        await p;
+    });
 });

@@ -1,8 +1,17 @@
 import { Component, OnInit, signal } from '@angular/core';
-import { AbstractControl, FormArray, FormControl, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
+import {
+    AbstractControl,
+    FormArray,
+    FormControl,
+    FormGroup,
+    ReactiveFormsModule,
+    ValidationErrors,
+    Validators
+} from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
+import { InputNumber } from 'primeng/inputnumber';
 import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Toast } from 'primeng/toast';
@@ -24,7 +33,7 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
     selector: 'p-llm-models-page',
     standalone: true,
     providers: [MessageService],
-    imports: [Button, Card, InputText, Message, ReactiveFormsModule, Toast],
+    imports: [Button, Card, InputNumber, InputText, Message, ReactiveFormsModule, Toast],
     template: `
         <p-card>
             <ng-template #title>
@@ -77,6 +86,40 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
                 <small class="text-red-500 block mt-2">Modelos repetidos na lista.</small>
             }
 
+            <h3 class="font-semibold text-lg mt-6 mb-2">Preço máximo por provedor</h3>
+            <p class="text-sm text-gray-400 mb-3">
+                Em US$ por milhão de tokens. O OpenRouter só usa provedores dentro do limite; se o modelo não tiver
+                nenhum, a execução passa para o próximo modelo. Vazio = sem limite.
+            </p>
+            <div class="flex flex-col md:flex-row gap-4" [formGroup]="priceLimit">
+                <div>
+                    <label for="max-prompt-price" class="block mb-2">Entrada</label>
+                    <p-inputnumber
+                        inputId="max-prompt-price"
+                        formControlName="maxPromptPrice"
+                        mode="decimal"
+                        prefix="$ "
+                        [min]="0"
+                        [minFractionDigits]="2"
+                        [maxFractionDigits]="4"
+                        locale="en-US"
+                    />
+                </div>
+                <div>
+                    <label for="max-completion-price" class="block mb-2">Saída</label>
+                    <p-inputnumber
+                        inputId="max-completion-price"
+                        formControlName="maxCompletionPrice"
+                        mode="decimal"
+                        prefix="$ "
+                        [min]="0"
+                        [minFractionDigits]="2"
+                        [maxFractionDigits]="4"
+                        locale="en-US"
+                    />
+                </div>
+            </div>
+
             <div class="flex gap-2 mt-4">
                 <p-button
                     label="Adicionar modelo"
@@ -95,7 +138,7 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
                 />
             </div>
             @if (showError()) {
-                <small class="text-red-500 block mt-2">Erro ao salvar os modelos</small>
+                <small class="text-red-500 block mt-2">Erro ao salvar os modelos ou o preço máximo</small>
             }
         </p-card>
         <p-toast />
@@ -103,6 +146,10 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
 })
 export class LlmModelsPage implements OnInit {
     readonly models = new FormArray<FormControl<string>>([], { validators: [noDuplicates] });
+    readonly priceLimit = new FormGroup({
+        maxPromptPrice: new FormControl<number | null>(null, [Validators.min(0)]),
+        maxCompletionPrice: new FormControl<number | null>(null, [Validators.min(0)])
+    });
     readonly pending = signal(false);
     readonly showError = signal(false);
     readonly loading = signal(true);
@@ -116,8 +163,12 @@ export class LlmModelsPage implements OnInit {
 
     async ngOnInit() {
         try {
-            const list = await this.platformService.listModels();
+            const [list, limit] = await Promise.all([
+                this.platformService.listModels(),
+                this.platformService.getPriceLimit()
+            ]);
             this.setModels([...list].sort((a, b) => a.priority - b.priority).map((m) => m.model));
+            this.priceLimit.setValue(limit);
         } catch {
             this.loadFailed.set(true);
             this.setModels([]);
@@ -128,7 +179,14 @@ export class LlmModelsPage implements OnInit {
     }
 
     canSave(): boolean {
-        return !this.loading() && !this.loadFailed() && !this.pending() && this.models.length > 0 && this.models.valid;
+        return (
+            !this.loading() &&
+            !this.loadFailed() &&
+            !this.pending() &&
+            this.models.length > 0 &&
+            this.models.valid &&
+            this.priceLimit.valid
+        );
     }
 
     canAdd(): boolean {
@@ -159,7 +217,13 @@ export class LlmModelsPage implements OnInit {
         try {
             const saved = await this.platformService.saveModels(this.models.controls.map((c) => c.value.trim()));
             this.setModels(saved.map((m) => m.model));
-            this.messageService.add({ severity: 'success', summary: 'Sucesso', detail: 'Modelos salvos.' });
+            const { maxPromptPrice, maxCompletionPrice } = this.priceLimit.getRawValue();
+            this.priceLimit.setValue(await this.platformService.savePriceLimit({ maxPromptPrice, maxCompletionPrice }));
+            this.messageService.add({
+                severity: 'success',
+                summary: 'Sucesso',
+                detail: 'Modelos e preço máximo salvos.'
+            });
         } catch {
             this.showError.set(true);
         } finally {

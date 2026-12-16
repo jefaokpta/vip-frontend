@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { executeRequest, httpHeaders } from '@/util/utils';
-import { LlmModel } from '@/types/platform';
+import { LlmModel, LlmPriceLimit } from '@/types/platform';
 
 const TIMEOUT = 10_000;
 
@@ -41,6 +41,18 @@ export class PlatformService {
                 models.map((model) => ({ model })),
                 httpHeaders()
             ),
+            TIMEOUT
+        );
+    }
+
+    getPriceLimit(): Promise<LlmPriceLimit> {
+        return executeRequest(this.http.get<LlmPriceLimit>(`${this.url}/llm-price-limit`, httpHeaders()), TIMEOUT);
+    }
+
+    /** Teto de preço por provedor (`provider.max_price` do OpenRouter), em US$ por milhão de tokens. */
+    savePriceLimit(limit: LlmPriceLimit): Promise<LlmPriceLimit> {
+        return executeRequest(
+            this.http.put<LlmPriceLimit>(`${this.url}/llm-price-limit`, limit, httpHeaders()),
             TIMEOUT
         );
     }
