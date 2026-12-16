@@ -19,7 +19,7 @@ interface AutoOption {
 }
 
 const AUTO_OPTIONS: AutoOption[] = [
-    { label: 'Desligado', value: null },
+    { label: 'Desativado', value: null },
     { label: 'Entrada', value: 'INBOUND' },
     { label: 'Saída', value: 'OUTBOUND' },
     { label: 'Ambas', value: 'BOTH' }

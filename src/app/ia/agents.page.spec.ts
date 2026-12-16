@@ -79,7 +79,7 @@ describe('AgentsPage', () => {
         expect(page.agents()[0].autoEnabled).toBeTrue();
     });
 
-    it('escolher Desligado chama disableAuto', async () => {
+    it('escolher Desativado chama disableAuto', async () => {
         const on: Agent = { ...OWN, autoEnabled: true, autoDirection: 'BOTH' };
         await setup([on]);
         service.disableAuto.and.resolveTo();
@@ -113,7 +113,7 @@ describe('AgentsPage', () => {
 
     it('agente ativo oferece as quatro opções', async () => {
         await setup([OWN]);
-        expect(page.autoOptions(OWN).map((o) => o.label)).toEqual(['Desligado', 'Entrada', 'Saída', 'Ambas']);
+        expect(page.autoOptions(OWN).map((o) => o.label)).toEqual(['Desativado', 'Entrada', 'Saída', 'Ambas']);
     });
 
     it('excluir confirmado chama delete e recarrega', async () => {
