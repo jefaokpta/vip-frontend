@@ -26,7 +26,7 @@ import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
 import { TranscriptionService } from '@/pabx/report/transcription.service';
 import { UserService } from '@/pages/users/user.service';
 import { ServiceEnum } from '@/types/service-enum';
-import { Transcription } from '@/types/transcription';
+import { AgentRun, Transcription } from '@/types/transcription';
 import { TranscriptionTimeline } from '@/pabx/report/transcription-timeline.component';
 import { AgentRunsComponent } from '@/pabx/report/agent-runs.component';
 import { recordNameFromUrl, transcriptionsByRecord } from '@/pabx/report/transcription-view';
@@ -124,6 +124,8 @@ import { recordNameFromUrl, transcriptionsByRecord } from '@/pabx/report/transcr
                     </div>
                 </div>
 
+                <app-agent-runs [agentRuns]="agentRuns" class="block mb-6" />
+
                 <h3 class="font-semibold text-lg mb-3">Interações e Gravações</h3>
                 @if (cdr.interactions.length === 0) {
                     <div class="text-center p-6 text-gray-400">Nenhuma interação registrada.</div>
@@ -181,9 +183,6 @@ import { recordNameFromUrl, transcriptionsByRecord } from '@/pabx/report/transcr
                                     [loading]="loadingTranscriptions"
                                     (seek)="player.currentTime = $event; player.play()"
                                 />
-                                <app-agent-runs
-                                    [agentRuns]="transcriptionFor(interaction.recordingUrl)?.agentRuns ?? []"
-                                />
                             } @else {
                                 <span class="text-sm text-gray-400">Sem gravação</span>
                             }
@@ -207,6 +206,8 @@ export class ReportDetailPage implements OnInit {
     loadingTranscriptions = false;
     hasIa = false;
     private transcriptionsByRecord = new Map<string, Transcription>();
+    /** Calculado uma vez ao carregar as transcrições: um array novo a cada ciclo re-renderizaria o markdown. */
+    agentRuns: AgentRun[] = [];
 
     constructor(
         private readonly route: ActivatedRoute,
@@ -264,6 +265,11 @@ export class ReportDetailPage implements OnInit {
         return (this.cdr?.interactions ?? []).reduce((sum, i) => sum + (i.cost ?? 0), 0);
     }
 
+    /** Resultados dos agentes de todas as gravações da chamada, na ordem das interações. */
+    private collectAgentRuns(): AgentRun[] {
+        return (this.cdr?.interactions ?? []).flatMap((i) => this.transcriptionFor(i.recordingUrl)?.agentRuns ?? []);
+    }
+
     /** Transcrição da interação, casada pelo recordName da gravação. */
     transcriptionFor(recordingUrl: string | null): Transcription | undefined {
         const recordName = recordNameFromUrl(recordingUrl);
@@ -278,7 +284,10 @@ export class ReportDetailPage implements OnInit {
         this.loadingTranscriptions = true;
         this.transcriptionService
             .findByCdr(uniqueId)
-            .then((transcriptions) => (this.transcriptionsByRecord = transcriptionsByRecord(transcriptions)))
+            .then((transcriptions) => {
+                this.transcriptionsByRecord = transcriptionsByRecord(transcriptions);
+                this.agentRuns = this.collectAgentRuns();
+            })
             .catch(() => (this.transcriptionsByRecord = new Map()))
             .finally(() => (this.loadingTranscriptions = false));
     }

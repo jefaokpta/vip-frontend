@@ -1,3 +1,4 @@
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { ReportDetailPage } from '@/pabx/report/report-detail.page';
@@ -61,6 +62,7 @@ describe('ReportDetailPage', () => {
         TestBed.configureTestingModule({
             imports: [ReportDetailPage],
             providers: [
+                provideNoopAnimations(),
                 provideRouter([]),
                 { provide: ReportService, useValue: reportServiceSpy },
                 { provide: TranscriptionService, useValue: transcriptionServiceSpy },
@@ -236,5 +238,36 @@ describe('ReportDetailPage', () => {
         fixture.detectChanges();
 
         expect(fixture.nativeElement.textContent).toContain('Transcrição indisponível');
+    });
+
+    it('mostra os agentes acima de Interações e Gravações', async () => {
+        const fixture = setup([ServiceEnum.IA]);
+        transcriptionServiceSpy.findByCdr.and.resolveTo([
+            {
+                ...transcriptionFixture,
+                agentRuns: [
+                    {
+                        id: 1,
+                        agentId: 1,
+                        agentName: 'Resumo da chamada',
+                        agentVersion: 1,
+                        status: 'DONE',
+                        resultText: '**Motivo:** teste',
+                        createdAt: '2026-12-16T10:00:00'
+                    }
+                ]
+            } as unknown as Transcription
+        ]);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+
+        const el = fixture.nativeElement as HTMLElement;
+        const panel = el.querySelector('app-agent-runs p-panel');
+        const heading = Array.from(el.querySelectorAll('h3')).find((h) => h.textContent?.includes('Interações'));
+        expect(panel).not.toBeNull();
+        expect(heading).toBeDefined();
+        expect(panel!.compareDocumentPosition(heading!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(el.querySelectorAll('app-agent-runs p-panel').length).toBe(1);
     });
 });

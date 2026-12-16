@@ -67,4 +67,18 @@ describe('AgentRunsComponent', () => {
         const panel = fixture.debugElement.query(By.directive(Panel)).componentInstance as Panel;
         expect(panel.collapsed).toBeTrue();
     });
+
+    it('renderiza markdown: negrito vira <strong> e não sobram asteriscos', () => {
+        const el = render([run({ resultText: '**Motivo do contato:** segunda via.\n\n- item 1\n- item 2' })]);
+        const strong = el.querySelector('strong');
+        expect(strong?.textContent).toBe('Motivo do contato:');
+        expect(el.textContent).not.toContain('**');
+        expect(el.querySelectorAll('li').length).toBe(2);
+    });
+
+    it('remove HTML perigoso vindo do LLM', () => {
+        const el = render([run({ resultText: 'oi <img src=x onerror="alert(1)"><script>alert(2)</script>' })]);
+        expect(el.querySelector('script')).toBeNull();
+        expect(el.querySelector('img')?.getAttribute('onerror') ?? null).toBeNull();
+    });
 });
