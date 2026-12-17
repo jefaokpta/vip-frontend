@@ -20,9 +20,14 @@ export function transcriptionsByRecord(transcriptions: Transcription[]): Map<str
     return new Map(transcriptions.map((t) => [t.summary.recordName, t]));
 }
 
-/** Falante 0 → "Pessoa A", 1 → "Pessoa B"... A numeração vale só dentro da mesma gravação. */
-export function speakerLabel(speaker: number): string {
-    return speaker >= 0 && speaker < 26 ? `Pessoa ${String.fromCharCode(65 + speaker)}` : `Pessoa ${speaker + 1}`;
+/**
+ * Falante 0 → "Pessoa A", 1 → "Pessoa B"... A numeração vale só dentro da mesma gravação.
+ * Com nome inferido pelo LLM: "Alice (Pessoa A)", para deixar claro que o nome é uma inferência.
+ */
+export function speakerLabel(speaker: number, names?: Readonly<Record<string, string>>): string {
+    const base = speaker >= 0 && speaker < 26 ? `Pessoa ${String.fromCharCode(65 + speaker)}` : `Pessoa ${speaker + 1}`;
+    const name = names?.[String(speaker)];
+    return name ? `${name} (${base})` : base;
 }
 
 /**

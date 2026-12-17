@@ -1,8 +1,8 @@
-import {TestBed} from '@angular/core/testing';
-import {HttpClientTestingModule, HttpTestingController} from '@angular/common/http/testing';
-import {ReportService} from '@/pabx/report/report.service';
-import {environment} from '../../../environments/environment';
-import {CdrDetail} from '@/pabx/types/cdr-detail';
+import { TestBed } from '@angular/core/testing';
+import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { ReportService } from '@/pabx/report/report.service';
+import { environment } from '../../../environments/environment';
+import { CdrDetail } from '@/pabx/types/cdr-detail';
 
 describe('ReportService', () => {
     let service: ReportService;

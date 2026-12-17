@@ -14,11 +14,14 @@ describe('PlatformPromptPage', () => {
             'getPrompt',
             'savePrompt',
             'getProactivePrompt',
-            'saveProactivePrompt'
+            'saveProactivePrompt',
+            'getSpeakersPrompt',
+            'saveSpeakersPrompt'
         ]);
         if (loadError) service.getPrompt.and.rejectWith(new Error('timeout'));
         else service.getPrompt.and.resolveTo('Responda sempre em português do Brasil.');
         service.getProactivePrompt.and.resolveTo('Prompt proativo');
+        service.getSpeakersPrompt.and.resolveTo('Identifique');
         await TestBed.configureTestingModule({
             imports: [PlatformPromptPage],
             providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
@@ -95,5 +98,15 @@ describe('PlatformPromptPage', () => {
         await page.proactive.load();
         expect(page.proactive.canSave()).toBeFalse();
         expect(page.perCall.canSave()).toBeTrue();
+    });
+
+    it('prompt de identificação dos locutores carrega e salva separado', async () => {
+        await setup();
+        expect(page.speakers.content.value).toBe('Identifique');
+        expect(text()).toContain('Prompt de identificação dos locutores');
+        service.saveSpeakersPrompt.and.resolveTo('novo');
+        page.speakers.content.setValue('novo');
+        await page.speakers.save();
+        expect(service.saveSpeakersPrompt).toHaveBeenCalledWith('novo');
     });
 });

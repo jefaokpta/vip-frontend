@@ -97,7 +97,11 @@ describe('ProactiveResultsComponent', () => {
 
     it('sem respostas e falha mostram mensagens próprias', async () => {
         await setup([
-            { ...LATEST, previousDay: null, latest: { ...LATEST.latest, resultText: null, sourceCount: 0, sourceTotal: 0 } },
+            {
+                ...LATEST,
+                previousDay: null,
+                latest: { ...LATEST.latest, resultText: null, sourceCount: 0, sourceTotal: 0 }
+            },
             {
                 ...LATEST,
                 agentId: 6,

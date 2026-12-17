@@ -59,7 +59,7 @@ import {
                         >
                             <div class="flex items-center gap-2 text-xs text-gray-500">
                                 <span class="font-semibold" [class]="speakerColorClass(utterance.speaker)">{{
-                                    speakerLabel(utterance.speaker)
+                                    speakerLabel(utterance.speaker, transcription!.speakerNames)
                                 }}</span>
                                 <button
                                     type="button"

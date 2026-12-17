@@ -46,6 +46,23 @@ export class PlatformService {
         return res.content;
     }
 
+    /** Prompt de identificação dos nomes dos locutores (roda antes dos agentes por chamada). */
+    async getSpeakersPrompt(): Promise<string> {
+        const res = await executeRequest(
+            this.http.get<{ content: string }>(`${this.url}/platform-prompt/speakers`, httpHeaders()),
+            TIMEOUT
+        );
+        return res.content;
+    }
+
+    async saveSpeakersPrompt(content: string): Promise<string> {
+        const res = await executeRequest(
+            this.http.put<{ content: string }>(`${this.url}/platform-prompt/speakers`, { content }, httpHeaders()),
+            TIMEOUT
+        );
+        return res.content;
+    }
+
     listModels(): Promise<LlmModel[]> {
         return executeRequest(this.http.get<LlmModel[]>(`${this.url}/llm-models`, httpHeaders()), TIMEOUT);
     }

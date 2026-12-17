@@ -39,6 +39,13 @@ describe('transcription-view', () => {
         expect(speakerLabel(2)).toBe('Pessoa C');
     });
 
+    it('speakerLabel com nome identificado mostra "Nome (Pessoa X)"', () => {
+        const names = { '0': 'Alice' };
+        expect(speakerLabel(0, names)).toBe('Alice (Pessoa A)');
+        expect(speakerLabel(1, names)).toBe('Pessoa B');
+        expect(speakerLabel(1, undefined)).toBe('Pessoa B');
+    });
+
     it('da cores diferentes a falantes do mesmo lado', () => {
         expect(speakerColorClass(0)).not.toBe(speakerColorClass(2));
         expect(speakerColorClass(1)).not.toBe(speakerColorClass(3));

@@ -3,7 +3,7 @@
  * @email jefaokpta@hotmail.com
  */
 
-import {Cdr} from '@/pabx/types/cdr';
+import { Cdr } from '@/pabx/types/cdr';
 
 export function avgDurationSeconds(cdrs: Cdr[]): number {
     if (!cdrs.length) return 0;

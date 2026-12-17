@@ -118,6 +118,7 @@ export class PlatformPromptPage implements OnInit {
     readonly max = MAX_PROMPT_LENGTH;
     readonly perCall: PromptEditor;
     readonly proactive: PromptEditor;
+    readonly speakers: PromptEditor;
     readonly editors: PromptEditor[];
 
     constructor(platformService: PlatformService, messageService: MessageService) {
@@ -137,7 +138,15 @@ export class PlatformPromptPage implements OnInit {
             (c) => platformService.saveProactivePrompt(c),
             messageService
         );
-        this.editors = [this.perCall, this.proactive];
+        this.speakers = new PromptEditor(
+            'speakers-prompt',
+            'Prompt de identificação dos locutores',
+            'Roda uma vez por gravação, antes dos agentes por chamada, para trocar "Pessoa A" pelo nome. Deve pedir a resposta em JSON no formato {"0": "Nome", "1": null}. Em branco, a identificação fica desligada.',
+            () => platformService.getSpeakersPrompt(),
+            (c) => platformService.saveSpeakersPrompt(c),
+            messageService
+        );
+        this.editors = [this.perCall, this.proactive, this.speakers];
     }
 
     async ngOnInit() {

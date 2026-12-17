@@ -1,4 +1,4 @@
-import {answerBars, buildCountBarChart, unansweredCount} from '@/pabx/report/count-bar-chart';
+import { answerBars, buildCountBarChart, unansweredCount } from '@/pabx/report/count-bar-chart';
 
 describe('buildCountBarChart', () => {
     it('uma barra por item, com quantidade e percentual no rótulo', () => {

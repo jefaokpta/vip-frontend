@@ -41,6 +41,8 @@ export interface Transcription {
     readonly model: string | null;
     readonly utterances: TranscriptionUtterance[];
     readonly agentRuns: AgentRun[];
+    /** Nomes inferidos por locutor ("0" = Pessoa A); só os identificados. */
+    readonly speakerNames?: Readonly<Record<string, string>>;
 }
 
 /** Status de uma gravação (`POST /transcriptions/statuses`), sem texto nem turnos. */

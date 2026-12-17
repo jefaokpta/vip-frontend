@@ -3,8 +3,8 @@
  * @email jefaokpta@hotmail.com
  */
 
-import {Cdr} from '@/pabx/types/cdr';
-import {dispositionSeverity, dispositionTranslate} from '@/pabx/report/cdr-format';
+import { Cdr } from '@/pabx/types/cdr';
+import { dispositionSeverity, dispositionTranslate } from '@/pabx/report/cdr-format';
 
 export interface ChartBucket {
     key: string;

@@ -1,6 +1,6 @@
-import {TestBed} from '@angular/core/testing';
-import {ReportStateService} from '@/pabx/report/report-state.service';
-import {Cdr} from '@/pabx/types/cdr';
+import { TestBed } from '@angular/core/testing';
+import { ReportStateService } from '@/pabx/report/report-state.service';
+import { Cdr } from '@/pabx/types/cdr';
 
 describe('ReportStateService', () => {
     let service: ReportStateService;

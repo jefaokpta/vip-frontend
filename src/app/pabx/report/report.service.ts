@@ -3,12 +3,12 @@
  * @email jefaokpta@hotmail.com
  */
 
-import {HttpClient} from '@angular/common/http';
-import {Injectable} from '@angular/core';
-import {environment} from '../../../environments/environment';
-import {executeRequest, httpHeaders} from '@/util/utils';
-import {Cdr} from '@/pabx/types/cdr';
-import {CdrDetail} from '@/pabx/types/cdr-detail';
+import { HttpClient } from '@angular/common/http';
+import { Injectable } from '@angular/core';
+import { environment } from '../../../environments/environment';
+import { executeRequest, httpHeaders } from '@/util/utils';
+import { Cdr } from '@/pabx/types/cdr';
+import { CdrDetail } from '@/pabx/types/cdr-detail';
 
 @Injectable({ providedIn: 'root' })
 export class ReportService {

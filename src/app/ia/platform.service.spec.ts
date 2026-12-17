@@ -49,6 +49,18 @@ describe('PlatformService', () => {
         expect(await s).toBe('novo');
     });
 
+    it('prompt de locutores usa /internal/platform-prompt/speakers', async () => {
+        const g = service.getSpeakersPrompt();
+        http.expectOne(`${BASE}/platform-prompt/speakers`).flush({ content: 'ident' });
+        expect(await g).toBe('ident');
+        const s = service.saveSpeakersPrompt('novo');
+        const r = http.expectOne(`${BASE}/platform-prompt/speakers`);
+        expect(r.request.method).toBe('PUT');
+        expect(r.request.body).toEqual({ content: 'novo' });
+        r.flush({ content: 'novo' });
+        expect(await s).toBe('novo');
+    });
+
     it('listModels faz GET /internal/llm-models', async () => {
         const models = [{ model: 'a/b', priority: 1, active: true }];
         const p = service.listModels();

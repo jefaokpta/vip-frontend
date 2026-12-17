@@ -3,8 +3,8 @@
  * @email jefaokpta@hotmail.com
  */
 
-import {Injectable, signal} from '@angular/core';
-import {Cdr} from '@/pabx/types/cdr';
+import { Injectable, signal } from '@angular/core';
+import { Cdr } from '@/pabx/types/cdr';
 
 @Injectable({ providedIn: 'root' })
 export class ReportStateService {
