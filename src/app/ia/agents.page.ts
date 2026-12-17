@@ -13,6 +13,7 @@ import { Tooltip } from 'primeng/tooltip';
 import { AgentService } from '@/ia/agent.service';
 import { Agent, AutoDirection } from '@/types/agent';
 import { UserService } from '@/pages/users/user.service';
+import { hourLabel, WEEK_DAYS } from '@/ia/agent-form.page';
 import { RoleEnum } from '@/types/role-enum';
 
 interface AutoOption {
@@ -71,19 +72,23 @@ const AUTO_OPTIONS: AutoOption[] = [
                             />
                         </td>
                         <td>
-                            @if (canManage) {
-                                <p-select
-                                    [options]="autoOptions(agent)"
-                                    optionLabel="label"
-                                    optionValue="value"
-                                    [ngModel]="agent.autoDirection"
-                                    (ngModelChange)="changeAuto(agent, $event)"
-                                    appendTo="body"
-                                    styleClass="w-44"
-                                    [attr.aria-label]="'Automático de ' + agent.name"
-                                />
+                            @if (agent.kind === 'PROACTIVE') {
+                                {{ scheduleLabel(agent) }}
                             } @else {
-                                {{ autoLabel(agent) }}
+                                @if (canManage) {
+                                    <p-select
+                                        [options]="autoOptions(agent)"
+                                        optionLabel="label"
+                                        optionValue="value"
+                                        [ngModel]="agent.autoDirection"
+                                        (ngModelChange)="changeAuto(agent, $event)"
+                                        appendTo="body"
+                                        styleClass="w-44"
+                                        [attr.aria-label]="'Automático de ' + agent.name"
+                                    />
+                                } @else {
+                                    {{ autoLabel(agent) }}
+                                }
                             }
                         </td>
                         <td class="text-right">
@@ -111,7 +116,7 @@ const AUTO_OPTIONS: AutoOption[] = [
                                     pTooltip="Visualizar"
                                     [routerLink]="['/ia/agents/view', agent.id]"
                                 />
-                                @if (canManage) {
+                                @if (canManage && agent.kind !== 'PROACTIVE') {
                                     <p-button
                                         icon="pi pi-copy"
                                         ariaLabel="Copiar"
@@ -161,6 +166,13 @@ export class AgentsPage implements OnInit {
         } finally {
             this.loading.set(false);
         }
+    }
+
+    /** Ex.: "08h, 10h · Seg, Ter". */
+    scheduleLabel(agent: Agent): string {
+        const hours = agent.scheduleHours.map(hourLabel).join(', ');
+        const days = agent.scheduleDays.map((d) => WEEK_DAYS.find((w) => w.value === d)?.label ?? d).join(', ');
+        return `${hours} · ${days}`;
     }
 
     autoLabel(agent: Agent): string {

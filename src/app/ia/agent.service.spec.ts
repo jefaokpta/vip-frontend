@@ -21,7 +21,11 @@ export const AGENT: Agent = {
     platform: false,
     editable: false,
     autoEnabled: false,
-    autoDirection: null
+    autoDirection: null,
+    kind: 'PER_CALL',
+    sourceAgentId: null,
+    scheduleHours: [],
+    scheduleDays: []
 };
 
 describe('AgentService', () => {
@@ -44,7 +48,11 @@ describe('AgentService', () => {
         outputLabels: null,
         outputSchema: null,
         visibility: 'PRIVATE',
-        active: true
+        active: true,
+        kind: 'PER_CALL',
+        sourceAgentId: null,
+        scheduleHours: null,
+        scheduleDays: null
     };
 
     it('list faz GET /agents', async () => {
@@ -114,7 +122,11 @@ describe('AgentService', () => {
             outputLabels: null,
             outputSchema: null,
             visibility: 'PRIVATE',
-            active: true
+            active: true,
+            kind: 'PER_CALL',
+            sourceAgentId: null,
+            scheduleHours: null,
+            scheduleDays: null
         });
         r.flush({ ...AGENT, id: 8 });
         expect((await p).id).toBe(8);

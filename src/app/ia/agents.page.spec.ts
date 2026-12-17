@@ -23,7 +23,11 @@ const OWN: Agent = {
     platform: false,
     editable: true,
     autoEnabled: false,
-    autoDirection: null
+    autoDirection: null,
+    kind: 'PER_CALL',
+    sourceAgentId: null,
+    scheduleHours: [],
+    scheduleDays: []
 };
 const FOREIGN: Agent = { ...OWN, id: 2, name: 'Agente alheio', visibility: 'PUBLIC', editable: false };
 const INACTIVE: Agent = { ...OWN, id: 3, name: 'Inativo', active: false };
@@ -164,5 +168,22 @@ describe('AgentsPage', () => {
         expect(row(1).querySelector('p-select')).toBeNull();
         expect(row(1).textContent).toContain('Entrada');
         expect(row(2).textContent).toContain('Desativado');
+    });
+
+    it('proativo mostra horários e dias no lugar do automático e não oferece copiar', async () => {
+        const pro: Agent = {
+            ...OWN,
+            id: 9,
+            kind: 'PROACTIVE',
+            sourceAgentId: 1,
+            scheduleHours: [8, 10],
+            scheduleDays: [1, 2, 3, 4, 5],
+            editable: false
+        };
+        await setup([pro]);
+        expect(row(9).querySelector('p-select')).toBeNull();
+        expect(row(9).textContent).toContain('08h, 10h');
+        expect(row(9).textContent).toContain('Seg, Ter, Qua, Qui, Sex');
+        expect(buttonLabels(row(9))).toEqual(['Visualizar']);
     });
 });

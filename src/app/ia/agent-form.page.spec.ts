@@ -19,8 +19,26 @@ const LABELS: Agent = {
     platform: false,
     editable: true,
     autoEnabled: false,
-    autoDirection: null
+    autoDirection: null,
+    kind: 'PER_CALL',
+    sourceAgentId: null,
+    scheduleHours: [],
+    scheduleDays: []
 };
+
+const PROACTIVE: Agent = {
+    ...LABELS,
+    id: 5,
+    name: 'Assuntos do dia',
+    prompt: 'Quais os assuntos?',
+    outputType: 'TEXT',
+    outputLabels: null,
+    kind: 'PROACTIVE',
+    sourceAgentId: 1,
+    scheduleHours: [8, 10],
+    scheduleDays: [1, 2, 3, 4, 5]
+};
+const OTHER: Agent = { ...LABELS, id: 7, name: 'Sentimento' };
 
 describe('AgentFormPage', () => {
     let fixture: ComponentFixture<AgentFormPage>;
@@ -28,9 +46,10 @@ describe('AgentFormPage', () => {
     let service: jasmine.SpyObj<AgentService>;
     let router: Router;
 
-    async function setup(mode: AgentFormMode, id?: number) {
-        service = jasmine.createSpyObj<AgentService>('AgentService', ['get', 'create', 'update']);
-        service.get.and.resolveTo(LABELS);
+    async function setup(mode: AgentFormMode, id?: number, agent: Agent = LABELS) {
+        service = jasmine.createSpyObj<AgentService>('AgentService', ['get', 'create', 'update', 'list']);
+        service.get.and.resolveTo(agent);
+        service.list.and.resolveTo([LABELS, PROACTIVE, OTHER]);
         await TestBed.configureTestingModule({
             imports: [AgentFormPage],
             providers: [
@@ -77,7 +96,11 @@ describe('AgentFormPage', () => {
             outputLabels: null,
             outputSchema: null,
             visibility: 'PRIVATE',
-            active: true
+            active: true,
+            kind: 'PER_CALL',
+            sourceAgentId: null,
+            scheduleHours: null,
+            scheduleDays: null
         });
         expect(router.navigate).toHaveBeenCalledWith(['/ia/agents']);
     });
@@ -116,5 +139,46 @@ describe('AgentFormPage', () => {
         service.get.and.rejectWith(new Error('404'));
         await page.ngOnInit();
         expect(router.navigate).toHaveBeenCalledWith(['/ia/agents']);
+    });
+
+    it('novo proativo: exige origem, horas e dias e salva com PRIVATE e TEXT', async () => {
+        await setup('new');
+        service.create.and.resolveTo(PROACTIVE);
+        page.form.patchValue({ name: 'Assuntos', prompt: 'Quais os assuntos?', kind: 'PROACTIVE' });
+        expect(page.form.invalid).toBeTrue();
+        page.form.patchValue({ sourceAgentId: 7, scheduleHours: [10, 8], scheduleDays: [1] });
+        expect(page.form.valid).toBeTrue();
+        await page.onSubmit();
+        expect(service.create).toHaveBeenCalledWith(
+            jasmine.objectContaining({
+                kind: 'PROACTIVE',
+                sourceAgentId: 7,
+                scheduleHours: [8, 10],
+                scheduleDays: [1],
+                visibility: 'PRIVATE',
+                outputType: 'TEXT'
+            })
+        );
+    });
+
+    it('origem lista só agentes por chamada, exceto o próprio', async () => {
+        await setup('edit', 5, PROACTIVE);
+        expect(page.sourceOptions().map((a) => a.id)).toEqual([1, 7]);
+    });
+
+    it('proativo esconde visibilidade e mostra origem, horas e dias', async () => {
+        await setup('edit', 5, PROACTIVE);
+        expect(text()).not.toContain('Visibilidade');
+        expect(text()).toContain('Agente de origem');
+        expect(text()).toContain('Horários');
+        expect(text()).toContain('Dias da semana');
+        expect(page.form.value.scheduleHours).toEqual([8, 10]);
+    });
+
+    it('horas oferecidas vão de 01h a 23h', async () => {
+        await setup('new');
+        expect(page.hourOptions.length).toBe(23);
+        expect(page.hourOptions[0]).toEqual({ label: '01h', value: 1 });
+        expect(page.hourOptions[22]).toEqual({ label: '23h', value: 23 });
     });
 });

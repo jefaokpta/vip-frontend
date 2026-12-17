@@ -10,9 +10,15 @@ describe('PlatformPromptPage', () => {
     let service: jasmine.SpyObj<PlatformService>;
 
     async function setup(loadError = false) {
-        service = jasmine.createSpyObj<PlatformService>('PlatformService', ['getPrompt', 'savePrompt']);
+        service = jasmine.createSpyObj<PlatformService>('PlatformService', [
+            'getPrompt',
+            'savePrompt',
+            'getProactivePrompt',
+            'saveProactivePrompt'
+        ]);
         if (loadError) service.getPrompt.and.rejectWith(new Error('timeout'));
         else service.getPrompt.and.resolveTo('Responda sempre em português do Brasil.');
+        service.getProactivePrompt.and.resolveTo('Prompt proativo');
         await TestBed.configureTestingModule({
             imports: [PlatformPromptPage],
             providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
@@ -28,7 +34,7 @@ describe('PlatformPromptPage', () => {
 
     it('carrega o system prompt atual e mostra a contagem', async () => {
         await setup();
-        expect(page.content.value).toBe('Responda sempre em português do Brasil.');
+        expect(page.perCall.content.value).toBe('Responda sempre em português do Brasil.');
         expect(text()).toContain('39 / 10000');
     });
 
@@ -37,38 +43,57 @@ describe('PlatformPromptPage', () => {
         const toast = fixture.debugElement.injector.get(MessageService);
         spyOn(toast, 'add');
         service.savePrompt.and.resolveTo('novo');
-        page.content.setValue('novo');
-        await page.save();
+        page.perCall.content.setValue('novo');
+        await page.perCall.save();
         expect(service.savePrompt).toHaveBeenCalledWith('novo');
         expect(toast.add).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'success' }));
     });
 
     it('texto em branco é permitido', async () => {
         await setup();
-        page.content.setValue('');
-        expect(page.content.valid).toBeTrue();
+        page.perCall.content.setValue('');
+        expect(page.perCall.content.valid).toBeTrue();
     });
 
     it('acima de 10000 caracteres é inválido', async () => {
         await setup();
-        page.content.setValue('a'.repeat(10_001));
-        expect(page.content.invalid).toBeTrue();
+        page.perCall.content.setValue('a'.repeat(10_001));
+        expect(page.perCall.content.invalid).toBeTrue();
     });
 
     it('erro ao salvar mostra mensagem e mantém o texto digitado', async () => {
         await setup();
         service.savePrompt.and.rejectWith(new Error('500'));
-        page.content.setValue('meu texto');
-        await page.save();
+        page.perCall.content.setValue('meu texto');
+        await page.perCall.save();
         fixture.detectChanges();
         expect(text()).toContain('Erro ao salvar o system prompt');
-        expect(page.content.value).toBe('meu texto');
+        expect(page.perCall.content.value).toBe('meu texto');
     });
 
     it('falha ao carregar bloqueia o Salvar para não apagar o prompt global', async () => {
         await setup(true);
-        expect(page.canSave()).toBeFalse();
-        await page.save();
+        expect(page.perCall.canSave()).toBeFalse();
+        await page.perCall.save();
         expect(service.savePrompt).not.toHaveBeenCalled();
+    });
+
+    it('prompt dos proativos carrega e salva separado', async () => {
+        await setup();
+        expect(page.proactive.content.value).toBe('Prompt proativo');
+        expect(text()).toContain('System prompt dos agentes proativos');
+        service.saveProactivePrompt.and.resolveTo('novo proativo');
+        page.proactive.content.setValue('novo proativo');
+        await page.proactive.save();
+        expect(service.saveProactivePrompt).toHaveBeenCalledWith('novo proativo');
+        expect(service.savePrompt).not.toHaveBeenCalled();
+    });
+
+    it('falha ao carregar só o prompt proativo bloqueia só o Salvar dele', async () => {
+        await setup();
+        service.getProactivePrompt.and.rejectWith(new Error('timeout'));
+        await page.proactive.load();
+        expect(page.proactive.canSave()).toBeFalse();
+        expect(page.perCall.canSave()).toBeTrue();
     });
 });

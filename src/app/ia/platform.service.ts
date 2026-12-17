@@ -29,6 +29,23 @@ export class PlatformService {
         return res.content;
     }
 
+    /** System prompt dos agentes proativos (recebem respostas de outro agente, não transcrição). */
+    async getProactivePrompt(): Promise<string> {
+        const res = await executeRequest(
+            this.http.get<{ content: string }>(`${this.url}/platform-prompt/proactive`, httpHeaders()),
+            TIMEOUT
+        );
+        return res.content;
+    }
+
+    async saveProactivePrompt(content: string): Promise<string> {
+        const res = await executeRequest(
+            this.http.put<{ content: string }>(`${this.url}/platform-prompt/proactive`, { content }, httpHeaders()),
+            TIMEOUT
+        );
+        return res.content;
+    }
+
     listModels(): Promise<LlmModel[]> {
         return executeRequest(this.http.get<LlmModel[]>(`${this.url}/llm-models`, httpHeaders()), TIMEOUT);
     }

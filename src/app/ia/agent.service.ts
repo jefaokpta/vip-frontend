@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { executeRequest, httpHeaders } from '@/util/utils';
-import { Agent, AgentRequest, AutoDirection } from '@/types/agent';
+import { Agent, AgentRequest, AutoDirection, ProactiveLatest } from '@/types/agent';
 
 const TIMEOUT = 10_000;
 
@@ -51,7 +51,19 @@ export class AgentService {
             outputLabels: agent.outputLabels,
             outputSchema: agent.outputSchema,
             visibility: 'PRIVATE',
-            active: true
+            active: true,
+            kind: 'PER_CALL',
+            sourceAgentId: null,
+            scheduleHours: null,
+            scheduleDays: null
         });
+    }
+
+    /** Último resultado de cada agente proativo da empresa (tela inicial). */
+    proactiveLatest(): Promise<ProactiveLatest[]> {
+        return executeRequest(
+            this.http.get<ProactiveLatest[]>(`${environment.IA_BACKEND_URL}/proactive-runs/latest`, httpHeaders()),
+            TIMEOUT
+        );
     }
 }

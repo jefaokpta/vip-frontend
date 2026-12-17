@@ -35,6 +35,20 @@ describe('PlatformService', () => {
         expect(await p).toBe('novo');
     });
 
+    it('prompt dos proativos usa /internal/platform-prompt/proactive', async () => {
+        const g = service.getProactivePrompt();
+        const r1 = http.expectOne(`${BASE}/platform-prompt/proactive`);
+        expect(r1.request.method).toBe('GET');
+        r1.flush({ content: 'proativo' });
+        expect(await g).toBe('proativo');
+        const s = service.saveProactivePrompt('novo');
+        const r2 = http.expectOne(`${BASE}/platform-prompt/proactive`);
+        expect(r2.request.method).toBe('PUT');
+        expect(r2.request.body).toEqual({ content: 'novo' });
+        r2.flush({ content: 'novo' });
+        expect(await s).toBe('novo');
+    });
+
     it('listModels faz GET /internal/llm-models', async () => {
         const models = [{ model: 'a/b', priority: 1, active: true }];
         const p = service.listModels();
