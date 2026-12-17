@@ -1,4 +1,5 @@
 import { Component, OnInit, signal } from '@angular/core';
+import { Card } from 'primeng/card';
 import { Panel } from 'primeng/panel';
 import { AgentService } from '@/ia/agent.service';
 import { renderMarkdown } from '@/pabx/report/agent-runs.component';
@@ -48,39 +49,46 @@ interface ResultView {
 @Component({
     selector: 'app-proactive-results',
     standalone: true,
-    imports: [Panel],
+    imports: [Card, Panel],
     template: `
-        @for (item of items(); track item.agentId) {
-            @let view = showingPrevious().has(item.agentId) ? previousOf(item) : current(item);
-            <p-panel [toggleable]="true" toggler="header" class="block mb-4">
-                <ng-template #header>
-                    <div class="flex flex-col">
-                        <span class="font-semibold">{{ view.agentName }}</span>
-                        <small class="text-gray-500">{{ view.label }} · {{ view.detail }}</small>
-                    </div>
+        @if (items().length > 0) {
+            <p-card class="block mb-4">
+                <ng-template #title>
+                    <h2 class="text-surface-900 dark:text-surface-0 text-2xl font-semibold mb-4">Agentes de IA</h2>
                 </ng-template>
-                @if (view.run.status === 'FAILED') {
-                    <span class="text-sm text-red-500">Não foi possível gerar: {{ view.run.lastError }}</span>
-                } @else if (!view.run.sourceCount) {
-                    <span class="text-sm text-gray-500">Sem respostas analisadas até {{ hour(view.run) }}</span>
-                } @else {
-                    <div class="proactive-markdown" [innerHTML]="view.html"></div>
+                @for (item of items(); track item.agentId) {
+                    @let view = showingPrevious().has(item.agentId) ? previousOf(item) : current(item);
+                    <p-panel [toggleable]="true" toggler="header" class="block mb-4">
+                        <ng-template #header>
+                            <div class="flex flex-col">
+                                <span class="font-semibold">{{ view.agentName }}</span>
+                                <small class="text-gray-500">{{ view.label }} · {{ view.detail }}</small>
+                            </div>
+                        </ng-template>
+                        @if (view.run.status === 'FAILED') {
+                            <span class="text-sm text-red-500">Não foi possível gerar: {{ view.run.lastError }}</span>
+                        } @else if (!view.run.sourceCount) {
+                            <span class="text-sm text-gray-500">Sem respostas analisadas até {{ hour(view.run) }}</span>
+                        } @else {
+                            <div class="proactive-markdown" [innerHTML]="view.html"></div>
+                        }
+                        @if (item.previousLabel) {
+                            <button
+                                type="button"
+                                data-toggle-previous
+                                class="mt-3 text-sm text-primary underline cursor-pointer"
+                                (click)="togglePrevious(item.agentId)"
+                            >
+                                {{
+                                    showingPrevious().has(item.agentId)
+                                        ? 'Voltar para hoje'
+                                        : 'Ver fechamento de ' + item.previousLabel
+                                }}
+                            </button>
+                        }
+                    </p-panel>
                 }
-                @if (item.previousLabel) {
-                    <button
-                        type="button"
-                        data-toggle-previous
-                        class="mt-3 text-sm text-primary underline cursor-pointer"
-                        (click)="togglePrevious(item.agentId)"
-                    >
-                        {{
-                            showingPrevious().has(item.agentId)
-                                ? 'Voltar para hoje'
-                                : 'Ver fechamento de ' + item.previousLabel
-                        }}
-                    </button>
-                }
-            </p-panel>
+            </p-card>
         }
     `,
     styles: `

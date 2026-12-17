@@ -69,6 +69,8 @@ describe('ProactiveResultsComponent', () => {
 
     it('mostra o resultado de hoje em Markdown com hora e quantidade', async () => {
         await setup([LATEST]);
+        expect(fixture.nativeElement.querySelector('p-card')).not.toBeNull();
+        expect(text()).toContain('Agentes de IA');
         expect(text()).toContain('Assuntos do dia');
         expect(text()).toContain('hoje às 10h');
         expect(text()).toContain('40 respostas analisadas');
@@ -134,6 +136,7 @@ describe('ProactiveResultsComponent', () => {
     it('falha ao consultar não mostra nada', async () => {
         await setup([]);
         expect(text().trim()).toBe('');
+        expect(fixture.nativeElement.querySelector('p-card')).toBeNull();
     });
 
     it('helpers de data', () => {
