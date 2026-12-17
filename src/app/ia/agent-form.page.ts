@@ -115,7 +115,7 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                             optionValue="value"
                             [multiple]="true"
                             formControlName="scheduleHours"
-                            styleClass="flex flex-wrap"
+                            class="hours-grid"
                         />
                     </div>
                     <div class="field mb-4">
@@ -169,6 +169,13 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                 }
             </form>
         </p-card>
+    `,
+    styles: `
+        /* a grade de 23 horas quebra linha em telas estreitas em vez de vazar do card */
+        .hours-grid {
+            display: flex;
+            flex-wrap: wrap;
+        }
     `
 })
 export class AgentFormPage implements OnInit {
