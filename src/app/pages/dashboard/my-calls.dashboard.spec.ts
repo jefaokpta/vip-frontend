@@ -8,6 +8,7 @@ import { MyCallsStateService } from '@/pages/dashboard/my-calls-state.service';
 import { TranscriptionService } from '@/pabx/report/transcription.service';
 import { UserService } from '@/pages/users/user.service';
 import { ServiceEnum } from '@/types/service-enum';
+import { AgentService } from '@/ia/agent.service';
 
 describe('MyCallsDashboard', () => {
     let reportServiceSpy: jasmine.SpyObj<ReportService>;
@@ -35,7 +36,18 @@ describe('MyCallsDashboard', () => {
                 provideRouter([]),
                 { provide: AccountCodeService, useValue: accountCodeServiceSpy },
                 { provide: TranscriptionService, useValue: transcriptionServiceSpy },
-                { provide: UserService, useValue: { hasService: (s: ServiceEnum) => services.includes(s) } }
+                {
+                    provide: UserService,
+                    useValue: {
+                        hasService: (s: ServiceEnum) => services.includes(s),
+                        hasModule: () => false,
+                        getUser: () => ({ roles: [] })
+                    }
+                },
+                {
+                    provide: AgentService,
+                    useValue: jasmine.createSpyObj<AgentService>('AgentService', ['proactiveLatest'])
+                }
             ]
         });
     });

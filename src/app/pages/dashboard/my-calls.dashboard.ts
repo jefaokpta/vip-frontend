@@ -46,6 +46,7 @@ import { MyCallsStateService } from '@/pages/dashboard/my-calls-state.service';
 import { TranscriptionService } from '@/pabx/report/transcription.service';
 import { UserService } from '@/pages/users/user.service';
 import { ServiceEnum } from '@/types/service-enum';
+import { ProactiveResultsComponent } from '@/ia/proactive-results.component';
 import {
     AnalysisIcon,
     analysisIcon,
@@ -73,9 +74,11 @@ const PERIOD_DAYS = 30;
         InputIcon,
         InputText,
         Tooltip,
-        RouterLink
+        RouterLink,
+        ProactiveResultsComponent
     ],
     template: `
+        <app-proactive-results />
         <p-card>
             <ng-template #title>
                 <h2 class="text-surface-900 dark:text-surface-0 text-2xl font-semibold mb-4">
