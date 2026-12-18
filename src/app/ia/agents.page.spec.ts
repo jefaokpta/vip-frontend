@@ -77,6 +77,19 @@ describe('AgentsPage', () => {
         expect(text()).toContain('Agente alheio');
     });
 
+    it('separa Meus Agentes (próprios) de Agentes da Plataforma (plataforma e públicos de outras)', async () => {
+        const platform: Agent = { ...OWN, id: 4, name: 'Da plataforma', platform: true, editable: false };
+        await setup([FOREIGN, OWN, platform]);
+        const sections = Array.from(fixture.nativeElement.querySelectorAll('[data-agent-section]')) as HTMLElement[];
+        expect(sections.map((s) => s.getAttribute('data-agent-section'))).toEqual(['own', 'platform']);
+        expect(sections[0].textContent).toContain('Meus Agentes');
+        expect(sections[0].querySelector('[data-agent-id="1"]')).not.toBeNull();
+        expect(sections[0].querySelector('[data-agent-id="2"]')).toBeNull();
+        expect(sections[1].textContent).toContain('Agentes da Plataforma');
+        expect(sections[1].querySelector('[data-agent-id="2"]')).not.toBeNull();
+        expect(sections[1].querySelector('[data-agent-id="4"]')).not.toBeNull();
+    });
+
     it('agente não editável mostra Visualizar e Copiar, sem Editar/Excluir', async () => {
         await setup([OWN, FOREIGN]);
         expect(buttonLabels(row(2))).toEqual(jasmine.arrayWithExactContents(['Visualizar', 'Copiar']));

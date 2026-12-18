@@ -1,4 +1,5 @@
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -33,7 +34,19 @@ const AUTO_OPTIONS: AutoOption[] = [
     selector: 'p-agents-page',
     standalone: true,
     providers: [ConfirmationService, MessageService],
-    imports: [Button, Card, ConfirmDialog, FormsModule, RouterLink, TableModule, Tag, Select, Toast, Tooltip],
+    imports: [
+        NgTemplateOutlet,
+        Button,
+        Card,
+        ConfirmDialog,
+        FormsModule,
+        RouterLink,
+        TableModule,
+        Tag,
+        Select,
+        Toast,
+        Tooltip
+    ],
     template: `
         <p-card>
             <ng-template #title>
@@ -44,97 +57,107 @@ const AUTO_OPTIONS: AutoOption[] = [
                     }
                 </div>
             </ng-template>
-            <p-table [value]="agents()" [loading]="loading()" dataKey="id" [tableStyle]="{ 'min-width': '50rem' }">
-                <ng-template #header>
-                    <tr>
-                        <th>Nome</th>
-                        <th>Descrição</th>
-                        <th>Visibilidade</th>
-                        <th>Situação</th>
-                        <th>Automático</th>
-                        <th class="text-right">Ações</th>
-                    </tr>
-                </ng-template>
-                <ng-template #body let-agent>
-                    <tr [attr.data-agent-id]="agent.id">
-                        <td>
-                            {{ agent.name }}
-                            @if (agent.platform) {
-                                <p-tag value="Plataforma" severity="info" class="ml-2" />
-                            }
-                        </td>
-                        <td>{{ agent.description ?? '-' }}</td>
-                        <td>{{ agent.visibility === 'PUBLIC' ? 'Público' : 'Privado' }}</td>
-                        <td>
-                            <p-tag
-                                [value]="agent.active ? 'Ativo' : 'Inativo'"
-                                [severity]="agent.active ? 'success' : 'secondary'"
-                            />
-                        </td>
-                        <td>
-                            @if (agent.kind === 'PROACTIVE') {
-                                {{ scheduleLabel(agent) }}
-                            } @else {
-                                @if (canManage) {
-                                    <p-select
-                                        [options]="autoOptions(agent)"
-                                        optionLabel="label"
-                                        optionValue="value"
-                                        [ngModel]="agent.autoDirection"
-                                        (ngModelChange)="changeAuto(agent, $event)"
-                                        appendTo="body"
-                                        styleClass="w-44"
-                                        [attr.aria-label]="'Automático de ' + agent.name"
+            <section data-agent-section="own" class="mb-8">
+                <h3 class="font-semibold text-lg mb-2">Meus Agentes</h3>
+                <ng-container *ngTemplateOutlet="agentTable; context: { $implicit: ownAgents() }" />
+            </section>
+            <section data-agent-section="platform">
+                <h3 class="font-semibold text-lg mb-2">Agentes da Plataforma</h3>
+                <ng-container *ngTemplateOutlet="agentTable; context: { $implicit: platformAgents() }" />
+            </section>
+            <ng-template #agentTable let-list>
+                <p-table [value]="list" [loading]="loading()" dataKey="id" [tableStyle]="{ 'min-width': '50rem' }">
+                    <ng-template #header>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Descrição</th>
+                            <th>Visibilidade</th>
+                            <th>Situação</th>
+                            <th>Automático</th>
+                            <th class="text-right">Ações</th>
+                        </tr>
+                    </ng-template>
+                    <ng-template #body let-agent>
+                        <tr [attr.data-agent-id]="agent.id">
+                            <td>
+                                {{ agent.name }}
+                                @if (agent.platform) {
+                                    <p-tag value="Plataforma" severity="info" class="ml-2" />
+                                }
+                            </td>
+                            <td>{{ agent.description ?? '-' }}</td>
+                            <td>{{ agent.visibility === 'PUBLIC' ? 'Público' : 'Privado' }}</td>
+                            <td>
+                                <p-tag
+                                    [value]="agent.active ? 'Ativo' : 'Inativo'"
+                                    [severity]="agent.active ? 'success' : 'secondary'"
+                                />
+                            </td>
+                            <td>
+                                @if (agent.kind === 'PROACTIVE') {
+                                    {{ scheduleLabel(agent) }}
+                                } @else {
+                                    @if (canManage) {
+                                        <p-select
+                                            [options]="autoOptions(agent)"
+                                            optionLabel="label"
+                                            optionValue="value"
+                                            [ngModel]="agent.autoDirection"
+                                            (ngModelChange)="changeAuto(agent, $event)"
+                                            appendTo="body"
+                                            styleClass="w-44"
+                                            [attr.aria-label]="'Automático de ' + agent.name"
+                                        />
+                                    } @else {
+                                        {{ autoLabel(agent) }}
+                                    }
+                                }
+                            </td>
+                            <td class="text-right">
+                                @if (canManage && agent.editable) {
+                                    <p-button
+                                        icon="pi pi-pencil"
+                                        ariaLabel="Editar"
+                                        [text]="true"
+                                        pTooltip="Editar"
+                                        [routerLink]="['/ia/agents/edit', agent.id]"
+                                    />
+                                    <p-button
+                                        icon="pi pi-trash"
+                                        ariaLabel="Excluir"
+                                        severity="danger"
+                                        [text]="true"
+                                        pTooltip="Excluir"
+                                        (onClick)="confirmRemove(agent)"
                                     />
                                 } @else {
-                                    {{ autoLabel(agent) }}
-                                }
-                            }
-                        </td>
-                        <td class="text-right">
-                            @if (canManage && agent.editable) {
-                                <p-button
-                                    icon="pi pi-pencil"
-                                    ariaLabel="Editar"
-                                    [text]="true"
-                                    pTooltip="Editar"
-                                    [routerLink]="['/ia/agents/edit', agent.id]"
-                                />
-                                <p-button
-                                    icon="pi pi-trash"
-                                    ariaLabel="Excluir"
-                                    severity="danger"
-                                    [text]="true"
-                                    pTooltip="Excluir"
-                                    (onClick)="confirmRemove(agent)"
-                                />
-                            } @else {
-                                <p-button
-                                    icon="pi pi-eye"
-                                    ariaLabel="Visualizar"
-                                    [text]="true"
-                                    pTooltip="Visualizar"
-                                    [routerLink]="['/ia/agents/view', agent.id]"
-                                />
-                                @if (canManage && agent.kind !== 'PROACTIVE') {
                                     <p-button
-                                        icon="pi pi-copy"
-                                        ariaLabel="Copiar"
+                                        icon="pi pi-eye"
+                                        ariaLabel="Visualizar"
                                         [text]="true"
-                                        pTooltip="Copiar para editar"
-                                        (onClick)="copy(agent)"
+                                        pTooltip="Visualizar"
+                                        [routerLink]="['/ia/agents/view', agent.id]"
                                     />
+                                    @if (canManage && agent.kind !== 'PROACTIVE') {
+                                        <p-button
+                                            icon="pi pi-copy"
+                                            ariaLabel="Copiar"
+                                            [text]="true"
+                                            pTooltip="Copiar para editar"
+                                            (onClick)="copy(agent)"
+                                        />
+                                    }
                                 }
-                            }
-                        </td>
-                    </tr>
-                </ng-template>
-                <ng-template #emptymessage>
-                    <tr>
-                        <td colspan="6">Nenhum agente cadastrado.</td>
-                    </tr>
-                </ng-template>
-            </p-table>
+                            </td>
+                        </tr>
+                    </ng-template>
+                    <ng-template #emptymessage>
+                        <tr>
+                            <td colspan="6">Nenhum agente cadastrado.</td>
+                        </tr>
+                    </ng-template>
+                </p-table>
+            </ng-template>
         </p-card>
         <p-confirm-dialog />
         <p-toast />
@@ -142,6 +165,10 @@ const AUTO_OPTIONS: AutoOption[] = [
 })
 export class AgentsPage implements OnInit {
     readonly agents = signal<Agent[]>([]);
+    /** Da própria empresa (editáveis por ela, inclusive os inativos). */
+    readonly ownAgents = computed(() => this.agents().filter((a) => !a.platform && a.editable));
+    /** Da plataforma e públicos de outras empresas. */
+    readonly platformAgents = computed(() => this.agents().filter((a) => a.platform || !a.editable));
     readonly loading = signal(true);
     /** Administradores gerenciam; supervisor com módulo IA só visualiza. */
     readonly canManage = inject(UserService).getUser().roles.includes(RoleEnum.ROLE_COMPANY_ADMIN);
