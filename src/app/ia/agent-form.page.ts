@@ -249,7 +249,7 @@ export class AgentFormPage implements OnInit {
     private async loadSources(selfId: number | null) {
         try {
             const agents = await this.agentService.list();
-            this.sourceOptions.set(agents.filter((a) => a.kind === 'PER_CALL' && a.id !== selfId));
+            this.sourceOptions.set(agents.filter((a) => a.kind === 'PER_CALL' && a.active && a.id !== selfId));
         } catch {
             this.sourceOptions.set([]);
         }

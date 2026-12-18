@@ -161,8 +161,10 @@ describe('AgentFormPage', () => {
         );
     });
 
-    it('origem lista só agentes por chamada, exceto o próprio', async () => {
+    it('origem lista só agentes por chamada ativos, exceto o próprio', async () => {
         await setup('edit', 5, PROACTIVE);
+        service.list.and.resolveTo([LABELS, PROACTIVE, OTHER, { ...OTHER, id: 9, active: false }]);
+        await page.ngOnInit();
         expect(page.sourceOptions().map((a) => a.id)).toEqual([1, 7]);
     });
 
