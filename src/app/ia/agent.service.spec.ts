@@ -19,6 +19,7 @@ export const AGENT: Agent = {
     version: 1,
     active: true,
     platform: false,
+    builtIn: false,
     editable: false,
     autoEnabled: false,
     autoDirection: null,

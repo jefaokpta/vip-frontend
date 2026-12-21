@@ -19,6 +19,8 @@ export interface Agent {
     readonly version: number;
     readonly active: boolean;
     readonly platform: boolean;
+    /** Agente fixo da plataforma: não pode ser excluído, desativado, ficar privado nem trocar de origem. */
+    readonly builtIn: boolean;
     readonly editable: boolean;
     readonly autoEnabled: boolean;
     /** null quando o automático está desligado. Proativo ligado é sempre BOTH (a direção vem da origem). */

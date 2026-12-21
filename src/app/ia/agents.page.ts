@@ -160,14 +160,16 @@ function searchable(text: string): string {
                                         pTooltip="Editar"
                                         [routerLink]="['/ia/agents/edit', agent.id]"
                                     />
-                                    <p-button
-                                        icon="pi pi-trash"
-                                        ariaLabel="Excluir"
-                                        severity="danger"
-                                        [text]="true"
-                                        pTooltip="Excluir"
-                                        (onClick)="confirmRemove(agent)"
-                                    />
+                                    @if (!agent.builtIn) {
+                                        <p-button
+                                            icon="pi pi-trash"
+                                            ariaLabel="Excluir"
+                                            severity="danger"
+                                            [text]="true"
+                                            pTooltip="Excluir"
+                                            (onClick)="confirmRemove(agent)"
+                                        />
+                                    }
                                 } @else {
                                     <p-button
                                         icon="pi pi-eye"

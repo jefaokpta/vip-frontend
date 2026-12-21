@@ -17,6 +17,7 @@ const LABELS: Agent = {
     version: 1,
     active: true,
     platform: false,
+    builtIn: false,
     editable: true,
     autoEnabled: false,
     autoDirection: null,
@@ -209,6 +210,22 @@ describe('AgentFormPage', () => {
         expect(service.update).toHaveBeenCalledWith(5, jasmine.objectContaining({ kind: 'PROACTIVE' }));
         page.form.patchValue({ scheduleHours: [] });
         expect(page.form.valid).toBeFalse();
+    });
+
+    it('agente fixo da plataforma trava visibilidade, ativo e origem, e salva os valores atuais', async () => {
+        await setup('edit', 5, { ...PROACTIVE, platform: true, builtIn: true, visibility: 'PUBLIC' });
+        const c = page.form.controls;
+        expect([c.visibility.disabled, c.active.disabled, c.sourceAgentId.disabled]).toEqual([true, true, true]);
+        expect(c.prompt.enabled).toBeTrue();
+        expect(text()).toContain('Agente fixo da plataforma');
+        service.update.and.resolveTo(PROACTIVE);
+        page.sourceOptions.set([{ ...LABELS, visibility: 'PUBLIC' }]);
+        page.form.patchValue({ prompt: 'novo' });
+        await page.onSubmit();
+        expect(service.update).toHaveBeenCalledWith(
+            5,
+            jasmine.objectContaining({ prompt: 'novo', visibility: 'PUBLIC', active: true, sourceAgentId: 1 })
+        );
     });
 
     it('origem lista só agentes por chamada ativos, exceto o próprio', async () => {

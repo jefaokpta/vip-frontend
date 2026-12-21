@@ -21,6 +21,7 @@ const OWN: Agent = {
     version: 1,
     active: true,
     platform: false,
+    builtIn: false,
     editable: true,
     autoEnabled: false,
     autoDirection: null,
@@ -231,6 +232,11 @@ describe('AgentsPage', () => {
         expect(row(1).querySelector('p-select')).toBeNull();
         expect(row(1).textContent).toContain('Entrada');
         expect(row(2).textContent).toContain('Desativado');
+    });
+
+    it('agente fixo da plataforma pode ser editado pelo suporte, mas não excluído', async () => {
+        await setup([{ ...OWN, platform: true, builtIn: true }]);
+        expect(buttonLabels(row(1))).toEqual(['Editar']);
     });
 
     describe('proativo', () => {

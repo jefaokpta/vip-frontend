@@ -173,6 +173,13 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                     </div>
                 </div>
 
+                @if (builtIn()) {
+                    <small class="text-gray-500 block mb-4">
+                        Agente fixo da plataforma: já vem ativado em todas as empresas com IA. As mudanças valem para
+                        todas elas.
+                    </small>
+                }
+
                 @if (mode !== 'view') {
                     <div class="flex mt-4">
                         <p-button
@@ -216,6 +223,7 @@ export class AgentFormPage implements OnInit {
     /** Agentes por chamada que podem ser origem de um proativo. */
     readonly sourceOptions = signal<Agent[]>([]);
     readonly isProactive = signal(false);
+    readonly builtIn = signal(false);
 
     readonly visibilityOptions: { label: string; value: AgentVisibility }[] = [
         { label: 'Privado (só minha empresa)', value: 'PRIVATE' },
@@ -260,12 +268,20 @@ export class AgentFormPage implements OnInit {
             this.pageTitle.set(this.mode === 'view' ? agent.name : 'Editar agente');
             this.form.patchValue({ ...agent, description: agent.description ?? '' });
             if (this.mode === 'view') this.form.disable();
-            // o tipo é escolhido só na criação
-            else this.form.controls.kind.disable();
+            else this.lockFields(agent);
             await this.loadSources(agent.id);
         } catch {
             await this.router.navigate(LIST_ROUTE);
         }
+    }
+
+    /** O tipo é escolhido só na criação; o agente fixo da plataforma também não muda visibilidade, situação nem origem. */
+    private lockFields(agent: Agent) {
+        const { kind, visibility, active, sourceAgentId } = this.form.controls;
+        kind.disable();
+        if (!agent.builtIn) return;
+        this.builtIn.set(true);
+        [visibility, active, sourceAgentId].forEach((control) => control.disable());
     }
 
     /** Falha ao listar só deixa a seleção vazia; o salvar continua bloqueado pela validação. */
