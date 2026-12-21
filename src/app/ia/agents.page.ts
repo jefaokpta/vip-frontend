@@ -28,7 +28,7 @@ interface AutoOption {
 /** Proativo não escolhe direção: ela vem do agente de origem. */
 const PROACTIVE_AUTO_OPTIONS: AutoOption[] = [
     { label: 'Desativado', value: null },
-    { label: 'Ligado', value: 'BOTH' }
+    { label: 'Ativado', value: 'BOTH' }
 ];
 
 const AUTO_OPTIONS: AutoOption[] = [

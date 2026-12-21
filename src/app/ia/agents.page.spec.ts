@@ -254,19 +254,19 @@ describe('AgentsPage', () => {
             return confirm.calls.mostRecent().args[0];
         }
 
-        it('mostra horários, escolha Ligado/Desativado e oferece copiar', async () => {
+        it('mostra horários, escolha Ativado/Desativado e oferece copiar', async () => {
             await setup([PRO]);
             expect(row(9).querySelector('p-select')).not.toBeNull();
-            expect(page.autoOptions(PRO).map((o) => o.label)).toEqual(['Desativado', 'Ligado']);
+            expect(page.autoOptions(PRO).map((o) => o.label)).toEqual(['Desativado', 'Ativado']);
             expect(row(9).textContent).toContain('08h, 10h');
             expect(row(9).textContent).toContain('Seg, Ter, Qua, Qui, Sex');
             expect(buttonLabels(row(9))).toEqual(['Visualizar', 'Copiar']);
         });
 
-        it('supervisor vê Ligado ou Desativado em texto', async () => {
+        it('supervisor vê Ativado ou Desativado em texto', async () => {
             await setup([{ ...PRO, autoEnabled: true, autoDirection: 'BOTH' }], [RoleEnum.ROLE_COMPANY_SUPERVISOR]);
             expect(row(9).querySelector('p-select')).toBeNull();
-            expect(row(9).textContent).toContain('Ligado');
+            expect(row(9).textContent).toContain('Ativado');
         });
 
         it('com a origem já ligada, liga sem perguntar', async () => {
