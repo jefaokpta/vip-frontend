@@ -12,7 +12,12 @@ import { ServiceEnum } from '@/types/service-enum';
 
 /** Data de hoje (AAAA-MM-DD) no horário de Brasília, o mesmo fuso das execuções proativas. */
 export function todayInBrasilia(now: Date = new Date()): string {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(now);
+    return dayInBrasilia(now);
+}
+
+/** Dia (AAAA-MM-DD) de um instante no horário de Brasília. */
+export function dayInBrasilia(date: Date): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(date);
 }
 
 /** "hoje às 10h" ou "16/12 às 18h". */
@@ -26,10 +31,41 @@ function shortDate(isoDate: string): string {
 }
 
 /** Linha de quantidade sob o título do resultado. */
-function countLabel(run: ProactiveRunView): string {
+export function countLabel(run: ProactiveRunView): string {
     const count = run.sourceCount ?? 0;
     const total = run.sourceTotal ?? count;
     return total > count ? `considerou ${count} de ${total} respostas` : `${count} respostas analisadas`;
+}
+
+/** Estilo do resultado em Markdown (classe `proactive-markdown`). */
+export const PROACTIVE_MARKDOWN_STYLES = `
+        .proactive-markdown ::ng-deep p {
+            margin: 0 0 0.75rem;
+        }
+        .proactive-markdown ::ng-deep p:last-child {
+            margin-bottom: 0;
+        }
+        .proactive-markdown ::ng-deep ul,
+        .proactive-markdown ::ng-deep ol {
+            margin: 0 0 0.75rem;
+            padding-left: 1.5rem;
+            list-style: revert;
+        }
+        .proactive-markdown ::ng-deep h1,
+        .proactive-markdown ::ng-deep h2,
+        .proactive-markdown ::ng-deep h3 {
+            font-weight: 600;
+            margin: 0 0 0.5rem;
+        }
+`;
+
+/** Quem vê resultados proativos: supervisor+ com módulo IA, em empresa com o serviço IA. */
+export function canSeeProactive(userService: UserService): boolean {
+    return (
+        userService.hasService(ServiceEnum.IA) &&
+        userService.hasModule(ModuleEnum.IA) &&
+        userService.getUser().roles.includes(RoleEnum.ROLE_COMPANY_SUPERVISOR)
+    );
 }
 
 interface ResultView {
@@ -91,26 +127,7 @@ interface ResultView {
             </p-card>
         }
     `,
-    styles: `
-        .proactive-markdown ::ng-deep p {
-            margin: 0 0 0.75rem;
-        }
-        .proactive-markdown ::ng-deep p:last-child {
-            margin-bottom: 0;
-        }
-        .proactive-markdown ::ng-deep ul,
-        .proactive-markdown ::ng-deep ol {
-            margin: 0 0 0.75rem;
-            padding-left: 1.5rem;
-            list-style: revert;
-        }
-        .proactive-markdown ::ng-deep h1,
-        .proactive-markdown ::ng-deep h2,
-        .proactive-markdown ::ng-deep h3 {
-            font-weight: 600;
-            margin: 0 0 0.5rem;
-        }
-    `
+    styles: PROACTIVE_MARKDOWN_STYLES
 })
 export class ProactiveResultsComponent implements OnInit {
     /** Data de hoje em Brasília; exposta para os testes. */
@@ -124,7 +141,7 @@ export class ProactiveResultsComponent implements OnInit {
     ) {}
 
     async ngOnInit() {
-        if (!this.canSee()) return;
+        if (!canSeeProactive(this.userService)) return;
         try {
             const results = await this.agentService.proactiveLatest();
             this.items.set(results.map((r) => this.toItem(r)));
@@ -151,14 +168,6 @@ export class ProactiveResultsComponent implements OnInit {
             if (!next.delete(agentId)) next.add(agentId);
             return next;
         });
-    }
-
-    private canSee(): boolean {
-        return (
-            this.userService.getUser().roles.includes(RoleEnum.ROLE_COMPANY_SUPERVISOR) &&
-            this.userService.hasModule(ModuleEnum.IA) &&
-            this.userService.hasService(ServiceEnum.IA)
-        );
     }
 
     private toItem(r: ProactiveLatest): ResultView & { previous: ResultView | null } {

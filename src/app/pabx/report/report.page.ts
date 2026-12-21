@@ -62,7 +62,18 @@ import {
 import { buildCallsChart, ChartBucket, dailyBuckets, hourlyBuckets } from '@/pabx/report/cdr-chart';
 import { buildReportCsv, reportCsvFileName } from '@/pabx/report/report-csv';
 import { LayoutService } from '@/layout/service/layout.service';
+import { AgentService } from '@/ia/agent.service';
+import { ProactiveDayResultsComponent } from '@/ia/proactive-day-results.component';
+import { canSeeProactive, dayInBrasilia } from '@/ia/proactive-results.component';
+import { ProactiveDaily } from '@/types/agent';
 import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
+
+/** Dia da chamada em Brasília, o mesmo fuso dos resumos proativos; vazio sem data. */
+function callDay(cdr: Cdr): string {
+    return cdr.startTime ? dayInBrasilia(new Date(cdr.startTime)) : '';
+}
+
+const NO_SUMMARIES: ProactiveDaily[] = [];
 
 interface StatusOption {
     label: string;
@@ -89,7 +100,8 @@ interface StatusOption {
         InputIcon,
         InputText,
         Tooltip,
-        RouterLink
+        RouterLink,
+        ProactiveDayResultsComponent
     ],
     template: `
         <p-card>
@@ -242,7 +254,16 @@ interface StatusOption {
                     </tr>
                 </ng-template>
 
-                <ng-template pTemplate="body" let-cdr>
+                <ng-template pTemplate="body" let-cdr let-rowIndex="rowIndex">
+                    @if (daySummaries(dataTable, rowIndex); as summaries) {
+                        @if (summaries.length > 0) {
+                            <tr [attr.data-day-summary]="cdr.day">
+                                <td colspan="9" class="bg-primary-50 dark:bg-primary-900/20">
+                                    <p-proactive-day-results [summaries]="summaries" />
+                                </td>
+                            </tr>
+                        }
+                    }
                     <tr>
                         <td>{{ cdr.dateLabel }}</td>
                         <td>{{ cdr.displaySrc }}</td>
@@ -315,6 +336,10 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     private readonly transcriptionService = inject(TranscriptionService);
     private readonly userService = inject(UserService);
     private readonly injector = inject(Injector);
+    private readonly agentService = inject(AgentService);
+
+    /** Último resumo de cada agente proativo, por dia (AAAA-MM-DD). */
+    private readonly summariesByDay = signal<Map<string, ProactiveDaily[]>>(new Map());
 
     /** Sem o serviço de IA, a coluna Análise mostra "Sem análise" em todas as chamadas e o vip-ia não é consultado. */
     readonly hasIa = this.userService.hasService(ServiceEnum.IA);
@@ -418,6 +443,7 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
         return this.filteredCdrs().map((cdr) => ({
             ...cdr,
             dateLabel: formatDate(cdr.startTime),
+            day: callDay(cdr),
             displaySrc: cdr.userfield === 'OUTBOUND' ? cdr.peer : cdr.src,
             costCenter: costCenterLabel(cdr.accountCode, labelsByCode)
         }));
@@ -453,6 +479,7 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
             this.tableRows();
             afterNextRender(() => this.loadVisibleAnalysis(), { injector: this.injector });
         });
+        effect(() => this.loadDaySummaries(this.cdrs()));
         effect(() => {
             this.filteredCdrs();
             this.isSingleDay();
@@ -519,6 +546,33 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
         this.statusFilter.set(null);
         this.costCenterFilter.set(null);
         this.load(() => this.reportService.findToday());
+    }
+
+    /**
+     * Resumos a mostrar acima da linha `index` da tabela: só na primeira chamada de cada dia, e só com a tabela em ordem
+     * de data (nas outras ordenações os dias ficam misturados).
+     */
+    daySummaries(table: Table, index: number): ProactiveDaily[] {
+        if (this.summariesByDay().size === 0 || (table.sortField && table.sortField !== 'startTime')) {
+            return NO_SUMMARIES;
+        }
+        const rows = table.filteredValue ?? table.value;
+        const day = rows[index]?.day;
+        if (!day || rows[index - 1]?.day === day) return NO_SUMMARIES;
+        return this.summariesByDay().get(day) ?? NO_SUMMARIES;
+    }
+
+    /** Sem resumo (falha, sem permissão ou dia sem execução) o relatório aparece normalmente, sem a linha. */
+    private async loadDaySummaries(cdrs: Cdr[]): Promise<void> {
+        const days = canSeeProactive(this.userService) ? cdrs.map(callDay).filter(Boolean).sort() : [];
+        let summaries: ProactiveDaily[] = [];
+        if (days.length > 0) {
+            summaries = await this.agentService.proactiveDaily(days[0], days[days.length - 1]).catch(() => []);
+            if (cdrs !== this.cdrs()) return; // outro período já foi carregado
+        }
+        const byDay = new Map<string, ProactiveDaily[]>();
+        for (const s of summaries) byDay.set(s.run.runDate, [...(byDay.get(s.run.runDate) ?? []), s]);
+        this.summariesByDay.set(byDay);
     }
 
     onFilterGlobal(event: Event): void {

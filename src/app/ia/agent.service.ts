@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { executeRequest, httpHeaders } from '@/util/utils';
-import { Agent, AgentRequest, AutoDirection, ProactiveLatest } from '@/types/agent';
+import { Agent, AgentRequest, AutoDirection, ProactiveDaily, ProactiveLatest } from '@/types/agent';
 
 const TIMEOUT = 10_000;
 
@@ -59,6 +59,17 @@ export class AgentService {
             scheduleDays: proactive ? agent.scheduleDays : null,
             ...(proactive ? { startAuto: false } : {})
         });
+    }
+
+    /** Último resumo de cada agente proativo em cada dia do período (datas AAAA-MM-DD, relatório de chamadas). */
+    proactiveDaily(from: string, to: string): Promise<ProactiveDaily[]> {
+        return executeRequest(
+            this.http.get<ProactiveDaily[]>(
+                `${environment.IA_BACKEND_URL}/proactive-runs/daily?from=${from}&to=${to}`,
+                httpHeaders()
+            ),
+            TIMEOUT
+        );
     }
 
     /** Último resultado de cada agente proativo da empresa (tela inicial). */

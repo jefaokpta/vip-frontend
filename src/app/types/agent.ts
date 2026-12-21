@@ -68,6 +68,13 @@ export interface ProactiveRunView {
     readonly lastError: string | null;
 }
 
+/** Último resumo com conteúdo de um agente proativo num dia (`GET /proactive-runs/daily`). */
+export interface ProactiveDaily {
+    readonly agentId: number;
+    readonly agentName: string;
+    readonly run: ProactiveRunView;
+}
+
 /** Último resultado de cada agente proativo; `previousDay` só vem quando `latest` é de hoje. */
 export interface ProactiveLatest {
     readonly agentId: number;
