@@ -204,7 +204,7 @@ describe('AgentFormPage', () => {
         expect(page.sourceOptions().map((a) => a.id)).toEqual([1, 7]);
     });
 
-    it('proativo esconde visibilidade e mostra origem, horas e dias', async () => {
+    it('proativo mostra visibilidade, origem, horas e dias', async () => {
         await setup('edit', 5, PROACTIVE);
         expect(text()).toContain('Visibilidade');
         expect(text()).toContain('Agente de origem');
