@@ -178,15 +178,15 @@ function searchable(text: string): string {
                                         pTooltip="Visualizar"
                                         [routerLink]="['/ia/agents/view', agent.id]"
                                     />
-                                    @if (canManage) {
-                                        <p-button
-                                            icon="pi pi-copy"
-                                            ariaLabel="Copiar"
-                                            [text]="true"
-                                            pTooltip="Copiar para editar"
-                                            (onClick)="copy(agent)"
-                                        />
-                                    }
+                                }
+                                @if (canManage && (!agent.editable || agent.platform)) {
+                                    <p-button
+                                        icon="pi pi-copy"
+                                        ariaLabel="Copiar"
+                                        [text]="true"
+                                        pTooltip="Copiar para editar"
+                                        (onClick)="copy(agent)"
+                                    />
                                 }
                             </td>
                         </tr>

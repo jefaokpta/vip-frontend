@@ -234,9 +234,9 @@ describe('AgentsPage', () => {
         expect(row(2).textContent).toContain('Desativado');
     });
 
-    it('agente fixo da plataforma pode ser editado pelo suporte, mas não excluído', async () => {
+    it('agente fixo da plataforma pode ser editado e copiado pelo suporte, mas não excluído', async () => {
         await setup([{ ...OWN, platform: true, builtIn: true }]);
-        expect(buttonLabels(row(1))).toEqual(['Editar']);
+        expect(buttonLabels(row(1))).toEqual(['Editar', 'Copiar']);
     });
 
     describe('proativo', () => {
