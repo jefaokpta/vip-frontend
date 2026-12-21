@@ -131,4 +131,28 @@ describe('AgentService', () => {
         r.flush({ ...AGENT, id: 8 });
         expect((await p).id).toBe(8);
     });
+
+    it('copy de proativo mantém origem e agenda e cria desligado', async () => {
+        const p = service.copy({
+            ...AGENT,
+            kind: 'PROACTIVE',
+            sourceAgentId: 3,
+            scheduleHours: [8],
+            scheduleDays: [1, 2],
+            visibility: 'PUBLIC'
+        });
+        const r = http.expectOne(URL);
+        expect(r.request.body).toEqual(
+            jasmine.objectContaining({
+                kind: 'PROACTIVE',
+                sourceAgentId: 3,
+                scheduleHours: [8],
+                scheduleDays: [1, 2],
+                visibility: 'PRIVATE',
+                startAuto: false
+            })
+        );
+        r.flush({ ...AGENT, id: 8 });
+        await p;
+    });
 });

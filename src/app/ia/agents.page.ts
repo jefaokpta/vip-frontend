@@ -2,7 +2,7 @@ import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ConfirmationService, MessageService } from 'primeng/api';
+import { ConfirmationService, ConfirmEventType, MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
 import { ConfirmDialog } from 'primeng/confirmdialog';
@@ -24,6 +24,12 @@ interface AutoOption {
     label: string;
     value: AutoDirection | null;
 }
+
+/** Proativo não escolhe direção: ela vem do agente de origem. */
+const PROACTIVE_AUTO_OPTIONS: AutoOption[] = [
+    { label: 'Desativado', value: null },
+    { label: 'Ligado', value: 'BOTH' }
+];
 
 const AUTO_OPTIONS: AutoOption[] = [
     { label: 'Desativado', value: null },
@@ -127,23 +133,22 @@ function searchable(text: string): string {
                                 />
                             </td>
                             <td>
-                                @if (agent.kind === 'PROACTIVE') {
-                                    {{ scheduleLabel(agent) }}
+                                @if (canManage) {
+                                    <p-select
+                                        [options]="autoOptions(agent)"
+                                        optionLabel="label"
+                                        optionValue="value"
+                                        [ngModel]="agent.autoDirection"
+                                        (ngModelChange)="changeAuto(agent, $event)"
+                                        appendTo="body"
+                                        styleClass="w-44"
+                                        [attr.aria-label]="'Automático de ' + agent.name"
+                                    />
                                 } @else {
-                                    @if (canManage) {
-                                        <p-select
-                                            [options]="autoOptions(agent)"
-                                            optionLabel="label"
-                                            optionValue="value"
-                                            [ngModel]="agent.autoDirection"
-                                            (ngModelChange)="changeAuto(agent, $event)"
-                                            appendTo="body"
-                                            styleClass="w-44"
-                                            [attr.aria-label]="'Automático de ' + agent.name"
-                                        />
-                                    } @else {
-                                        {{ autoLabel(agent) }}
-                                    }
+                                    {{ autoLabel(agent) }}
+                                }
+                                @if (agent.kind === 'PROACTIVE') {
+                                    <small class="block mt-1 text-gray-500">{{ scheduleLabel(agent) }}</small>
                                 }
                             </td>
                             <td class="text-right">
@@ -171,7 +176,7 @@ function searchable(text: string): string {
                                         pTooltip="Visualizar"
                                         [routerLink]="['/ia/agents/view', agent.id]"
                                     />
-                                    @if (canManage && agent.kind !== 'PROACTIVE') {
+                                    @if (canManage) {
                                         <p-button
                                             icon="pi pi-copy"
                                             ariaLabel="Copiar"
@@ -244,13 +249,18 @@ export class AgentsPage implements OnInit {
     }
 
     autoLabel(agent: Agent): string {
-        return AUTO_OPTIONS.find((o) => o.value === (agent.autoDirection ?? null))?.label ?? '';
+        return this.allAutoOptions(agent).find((o) => o.value === (agent.autoDirection ?? null))?.label ?? '';
     }
 
     /** Opções do automático; agente inativo não pode ser ligado, só desligado (mantém a direção atual visível). */
     autoOptions(agent: Agent): AutoOption[] {
-        if (agent.active) return AUTO_OPTIONS;
-        return AUTO_OPTIONS.filter((o) => o.value === null || o.value === agent.autoDirection);
+        const options = this.allAutoOptions(agent);
+        if (agent.active) return options;
+        return options.filter((o) => o.value === null || o.value === agent.autoDirection);
+    }
+
+    private allAutoOptions(agent: Agent): AutoOption[] {
+        return agent.kind === 'PROACTIVE' ? PROACTIVE_AUTO_OPTIONS : AUTO_OPTIONS;
     }
 
     /** `null` desliga; uma direção liga ou troca a direção. Em erro, volta ao valor anterior. */
@@ -258,6 +268,48 @@ export class AgentsPage implements OnInit {
         const previous = this.agents().find((a) => a.id === agent.id)?.autoDirection ?? null;
         if (direction === previous) return;
         this.setAuto(agent.id, direction);
+        if (direction && agent.kind === 'PROACTIVE') {
+            const source = this.agents().find((a) => a.id === agent.sourceAgentId);
+            if (!source?.active) {
+                this.setAuto(agent.id, previous);
+                this.error('O agente de origem está inativo ou não está disponível para a sua empresa.');
+                return;
+            }
+            if (!source.autoDirection) {
+                this.confirmSource(agent, source);
+                return;
+            }
+        }
+        await this.saveAuto(agent, direction, previous);
+    }
+
+    /** O proativo só tem o que analisar se a origem também rodar nas chamadas da empresa. Fechar o aviso cancela. */
+    private confirmSource(agent: Agent, source: Agent) {
+        this.confirmationService.confirm({
+            header: 'Ligar agente de origem',
+            message: `"${agent.name}" analisa as respostas de "${source.name}", que está desativado na sua empresa. Ligar também? Ele vai rodar em todas as chamadas, de entrada e de saída.`,
+            icon: 'pi pi-exclamation-triangle',
+            acceptLabel: 'Ligar os dois',
+            rejectLabel: 'Só o proativo',
+            accept: async () => {
+                try {
+                    await this.agentService.enableAuto(source.id, 'BOTH');
+                    this.setAuto(source.id, 'BOTH');
+                } catch {
+                    this.setAuto(agent.id, null);
+                    this.error('Não foi possível alterar o automático.');
+                    return;
+                }
+                await this.saveAuto(agent, 'BOTH', null);
+            },
+            reject: (type: ConfirmEventType) => {
+                if (type === ConfirmEventType.REJECT) this.saveAuto(agent, 'BOTH', null);
+                else this.setAuto(agent.id, null);
+            }
+        });
+    }
+
+    private async saveAuto(agent: Agent, direction: AutoDirection | null, previous: AutoDirection | null) {
         try {
             if (direction) await this.agentService.enableAuto(agent.id, direction);
             else await this.agentService.disableAuto(agent.id);

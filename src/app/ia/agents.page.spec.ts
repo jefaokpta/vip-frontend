@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
-import { MessageService } from 'primeng/api';
+import { Confirmation, ConfirmationService, ConfirmEventType, MessageService } from 'primeng/api';
 import { provideRouter, Router, RouterLink } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { AgentsPage } from '@/ia/agents.page';
@@ -233,20 +233,88 @@ describe('AgentsPage', () => {
         expect(row(2).textContent).toContain('Desativado');
     });
 
-    it('proativo mostra horários e dias no lugar do automático e não oferece copiar', async () => {
-        const pro: Agent = {
+    describe('proativo', () => {
+        const SOURCE: Agent = { ...OWN, id: 1, name: 'Resumo', visibility: 'PUBLIC' };
+        const PRO: Agent = {
             ...OWN,
             id: 9,
+            name: 'Assuntos',
             kind: 'PROACTIVE',
             sourceAgentId: 1,
             scheduleHours: [8, 10],
             scheduleDays: [1, 2, 3, 4, 5],
+            visibility: 'PUBLIC',
             editable: false
         };
-        await setup([pro]);
-        expect(row(9).querySelector('p-select')).toBeNull();
-        expect(row(9).textContent).toContain('08h, 10h');
-        expect(row(9).textContent).toContain('Seg, Ter, Qua, Qui, Sex');
-        expect(buttonLabels(row(9))).toEqual(['Visualizar']);
+        const autoOf = (id: number) => page.agents().find((a) => a.id === id)?.autoDirection;
+        /** Liga o proativo e devolve a confirmação aberta. */
+        async function turnOn(): Promise<Confirmation> {
+            const confirm = spyOn(fixture.debugElement.injector.get(ConfirmationService), 'confirm').and.callThrough();
+            await page.changeAuto(PRO, 'BOTH');
+            return confirm.calls.mostRecent().args[0];
+        }
+
+        it('mostra horários, escolha Ligado/Desativado e oferece copiar', async () => {
+            await setup([PRO]);
+            expect(row(9).querySelector('p-select')).not.toBeNull();
+            expect(page.autoOptions(PRO).map((o) => o.label)).toEqual(['Desativado', 'Ligado']);
+            expect(row(9).textContent).toContain('08h, 10h');
+            expect(row(9).textContent).toContain('Seg, Ter, Qua, Qui, Sex');
+            expect(buttonLabels(row(9))).toEqual(['Visualizar', 'Copiar']);
+        });
+
+        it('supervisor vê Ligado ou Desativado em texto', async () => {
+            await setup([{ ...PRO, autoEnabled: true, autoDirection: 'BOTH' }], [RoleEnum.ROLE_COMPANY_SUPERVISOR]);
+            expect(row(9).querySelector('p-select')).toBeNull();
+            expect(row(9).textContent).toContain('Ligado');
+        });
+
+        it('com a origem já ligada, liga sem perguntar', async () => {
+            await setup([{ ...SOURCE, autoEnabled: true, autoDirection: 'INBOUND' }, PRO]);
+            service.enableAuto.and.resolveTo();
+            await page.changeAuto(PRO, 'BOTH');
+            expect(service.enableAuto.calls.allArgs()).toEqual([[9, 'BOTH']]);
+        });
+
+        it('com a origem desligada, avisa e liga os dois', async () => {
+            await setup([SOURCE, PRO]);
+            service.enableAuto.and.resolveTo();
+            const confirmation = await turnOn();
+            expect(service.enableAuto).not.toHaveBeenCalled();
+            expect(confirmation.message).toContain('Resumo');
+            confirmation.accept!();
+            await fixture.whenStable();
+            expect(service.enableAuto.calls.allArgs()).toEqual([
+                [1, 'BOTH'],
+                [9, 'BOTH']
+            ]);
+            expect([autoOf(1), autoOf(9)]).toEqual(['BOTH', 'BOTH']);
+        });
+
+        it('com a origem desligada, pode ligar só o proativo', async () => {
+            await setup([SOURCE, PRO]);
+            service.enableAuto.and.resolveTo();
+            (await turnOn()).reject!(ConfirmEventType.REJECT);
+            await fixture.whenStable();
+            expect(service.enableAuto.calls.allArgs()).toEqual([[9, 'BOTH']]);
+            expect([autoOf(1), autoOf(9)]).toEqual([null, 'BOTH']);
+        });
+
+        it('fechar o aviso não liga nada', async () => {
+            await setup([SOURCE, PRO]);
+            (await turnOn()).reject!(ConfirmEventType.CANCEL);
+            await fixture.whenStable();
+            expect(service.enableAuto).not.toHaveBeenCalled();
+            expect(autoOf(9)).toBeNull();
+        });
+
+        it('sem a origem disponível, mostra erro e não liga', async () => {
+            await setup([PRO]);
+            const toast = spyOn(fixture.debugElement.injector.get(MessageService), 'add');
+            await page.changeAuto(PRO, 'BOTH');
+            expect(service.enableAuto).not.toHaveBeenCalled();
+            expect(autoOf(9)).toBeNull();
+            expect(toast).toHaveBeenCalledWith(jasmine.objectContaining({ severity: 'error' }));
+        });
     });
 });

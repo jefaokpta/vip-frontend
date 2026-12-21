@@ -41,8 +41,9 @@ export class AgentService {
         return executeRequest(this.http.delete<void>(`${this.url}/${id}/auto`, httpHeaders()), TIMEOUT);
     }
 
-    /** Cópia própria (privada e editável) de um agente visível, como um de outra empresa. */
+    /** Cópia própria (privada e editável) de um agente visível. A de um proativo nasce desligada, para revisão. */
     copy(agent: Agent): Promise<Agent> {
+        const proactive = agent.kind === 'PROACTIVE';
         return this.create({
             name: `Cópia de ${agent.name}`,
             description: agent.description,
@@ -52,10 +53,11 @@ export class AgentService {
             outputSchema: agent.outputSchema,
             visibility: 'PRIVATE',
             active: true,
-            kind: 'PER_CALL',
-            sourceAgentId: null,
-            scheduleHours: null,
-            scheduleDays: null
+            kind: agent.kind,
+            sourceAgentId: agent.sourceAgentId,
+            scheduleHours: proactive ? agent.scheduleHours : null,
+            scheduleDays: proactive ? agent.scheduleDays : null,
+            ...(proactive ? { startAuto: false } : {})
         });
     }
 

@@ -106,6 +106,18 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                             placeholder="Selecione o agente cujas respostas serão analisadas"
                             formControlName="sourceAgentId"
                         />
+                        @if (sourceNotShareable()) {
+                            <small class="text-red-500 block mt-2">
+                                Para o proativo ser público, o agente de origem também precisa ser público ou da
+                                plataforma.
+                            </small>
+                        }
+                        @if (sourceAutoOff()) {
+                            <small class="text-orange-500 block mt-2">
+                                Este agente está desativado no automático da sua empresa. Ligue-o na lista de agentes
+                                para o proativo ter respostas a analisar.
+                            </small>
+                        }
                     </div>
                     <div class="field mb-4">
                         <span class="block mb-2">Horários * (Brasília)</span>
@@ -131,19 +143,17 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                 }
 
                 <div class="flex flex-col md:flex-row gap-4 mb-4">
-                    @if (!isProactive()) {
-                        <div class="flex-1">
-                            <label for="visibility" class="block mb-2">Visibilidade</label>
-                            <p-select
-                                inputId="visibility"
-                                class="w-full"
-                                [options]="visibilityOptions"
-                                optionLabel="label"
-                                optionValue="value"
-                                formControlName="visibility"
-                            />
-                        </div>
-                    }
+                    <div class="flex-1">
+                        <label for="visibility" class="block mb-2">Visibilidade</label>
+                        <p-select
+                            inputId="visibility"
+                            class="w-full"
+                            [options]="visibilityOptions"
+                            optionLabel="label"
+                            optionValue="value"
+                            formControlName="visibility"
+                        />
+                    </div>
                     <div>
                         <label for="active" class="block mb-2">Ativo</label>
                         <div class="flex items-center h-10">
@@ -159,7 +169,7 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                             label="Salvar"
                             icon="pi pi-save"
                             [loading]="pending()"
-                            [disabled]="form.invalid || pending()"
+                            [disabled]="form.invalid || sourceNotShareable() || pending()"
                         />
                     </div>
                 }
@@ -255,19 +265,40 @@ export class AgentFormPage implements OnInit {
         }
     }
 
+    /** Proativo público com origem privada: as outras empresas não teriam o que analisar. */
+    sourceNotShareable(): boolean {
+        const source = this.selectedSource();
+        return (
+            this.form.getRawValue().visibility === 'PUBLIC' &&
+            !!source &&
+            !source.platform &&
+            source.visibility !== 'PUBLIC'
+        );
+    }
+
+    /** A origem não roda nas chamadas da empresa, então o proativo não teria respostas. */
+    sourceAutoOff(): boolean {
+        return this.selectedSource()?.autoEnabled === false;
+    }
+
+    private selectedSource(): Agent | undefined {
+        const { kind, sourceAgentId } = this.form.getRawValue();
+        return kind === 'PROACTIVE' ? this.sourceOptions().find((a) => a.id === sourceAgentId) : undefined;
+    }
+
     async onSubmit() {
-        if (this.mode === 'view' || this.form.invalid) return;
+        if (this.mode === 'view' || this.form.invalid || this.sourceNotShareable()) return;
         const value = this.form.getRawValue();
         const proactive = value.kind === 'PROACTIVE';
         const request: AgentRequest = {
             name: value.name.trim(),
             description: value.description.trim() || null,
             prompt: value.prompt,
-            // proativo é sempre TEXT e PRIVATE; por chamada preserva o tipo de saída de agentes existentes
+            // proativo é sempre TEXT; por chamada preserva o tipo de saída de agentes existentes
             outputType: proactive ? 'TEXT' : (this.agent?.outputType ?? 'TEXT'),
             outputLabels: proactive ? null : (this.agent?.outputLabels ?? null),
             outputSchema: proactive ? null : (this.agent?.outputSchema ?? null),
-            visibility: proactive ? 'PRIVATE' : value.visibility,
+            visibility: value.visibility,
             active: value.active,
             kind: value.kind,
             sourceAgentId: proactive ? value.sourceAgentId : null,

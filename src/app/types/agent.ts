@@ -21,7 +21,7 @@ export interface Agent {
     readonly platform: boolean;
     readonly editable: boolean;
     readonly autoEnabled: boolean;
-    /** null quando o automático está desligado. */
+    /** null quando o automático está desligado. Proativo ligado é sempre BOTH (a direção vem da origem). */
     readonly autoDirection: AutoDirection | null;
     readonly kind: AgentKind;
     /** Só PROACTIVE: agente cujas respostas do dia são analisadas. */
@@ -49,6 +49,8 @@ export interface AgentRequest {
     sourceAgentId: number | null;
     scheduleHours: number[] | null;
     scheduleDays: number[] | null;
+    /** Só na criação de proativo; `false` cria desligado (padrão: ligado na empresa dona). */
+    startAuto?: boolean;
 }
 
 export type ProactiveRunStatus = 'DONE' | 'FAILED';

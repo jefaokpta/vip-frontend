@@ -161,6 +161,42 @@ describe('AgentFormPage', () => {
         );
     });
 
+    it('proativo público exige origem pública ou da plataforma', async () => {
+        await setup('new');
+        const PUBLIC: Agent = { ...OTHER, id: 8, visibility: 'PUBLIC' };
+        const PLATFORM: Agent = { ...OTHER, id: 9, platform: true };
+        page.sourceOptions.set([OTHER, PUBLIC, PLATFORM]);
+        service.create.and.resolveTo(PROACTIVE);
+        page.form.patchValue({
+            name: 'A',
+            prompt: 'p',
+            kind: 'PROACTIVE',
+            visibility: 'PUBLIC',
+            sourceAgentId: 7,
+            scheduleHours: [8],
+            scheduleDays: [1]
+        });
+        fixture.detectChanges();
+        expect(text()).toContain('o agente de origem também precisa ser público');
+        await page.onSubmit();
+        expect(service.create).not.toHaveBeenCalled();
+        page.form.patchValue({ sourceAgentId: 9 });
+        expect(page.sourceNotShareable()).toBeFalse();
+        page.form.patchValue({ sourceAgentId: 8 });
+        await page.onSubmit();
+        expect(service.create).toHaveBeenCalledWith(jasmine.objectContaining({ visibility: 'PUBLIC' }));
+    });
+
+    it('avisa quando a origem está desligada na empresa', async () => {
+        await setup('new');
+        page.form.patchValue({ kind: 'PROACTIVE', sourceAgentId: 7 });
+        fixture.detectChanges();
+        expect(text()).toContain('está desativado no automático');
+        page.sourceOptions.set([{ ...OTHER, autoEnabled: true, autoDirection: 'BOTH' }]);
+        fixture.detectChanges();
+        expect(text()).not.toContain('está desativado no automático');
+    });
+
     it('origem lista só agentes por chamada ativos, exceto o próprio', async () => {
         await setup('edit', 5, PROACTIVE);
         service.list.and.resolveTo([LABELS, PROACTIVE, OTHER, { ...OTHER, id: 9, active: false }]);
@@ -170,7 +206,7 @@ describe('AgentFormPage', () => {
 
     it('proativo esconde visibilidade e mostra origem, horas e dias', async () => {
         await setup('edit', 5, PROACTIVE);
-        expect(text()).not.toContain('Visibilidade');
+        expect(text()).toContain('Visibilidade');
         expect(text()).toContain('Agente de origem');
         expect(text()).toContain('Horários');
         expect(text()).toContain('Dias da semana');
