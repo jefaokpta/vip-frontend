@@ -15,9 +15,12 @@ export function todayInBrasilia(now: Date = new Date()): string {
     return dayInBrasilia(now);
 }
 
+/** Uma instância só: criar o formatador é caro e o relatório o usa em cada chamada. */
+const BRASILIA_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' });
+
 /** Dia (AAAA-MM-DD) de um instante no horário de Brasília. */
 export function dayInBrasilia(date: Date): string {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(date);
+    return BRASILIA_DAY.format(date);
 }
 
 /** "hoje às 10h" ou "16/12 às 18h". */

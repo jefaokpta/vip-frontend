@@ -334,7 +334,7 @@ export class AgentsPage implements OnInit {
     confirmRemove(agent: Agent) {
         const results =
             agent.kind === 'PROACTIVE'
-                ? 'Os resultados dele saem da tela inicial.'
+                ? 'Os resultados dele saem da tela inicial e do relatório de chamadas.'
                 : 'Os resultados já gerados continuam no detalhe das chamadas.';
         this.confirmationService.confirm({
             header: 'Excluir agente',
