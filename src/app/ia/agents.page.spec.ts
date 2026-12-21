@@ -90,6 +90,15 @@ describe('AgentsPage', () => {
         expect(sections[1].querySelector('[data-agent-id="4"]')).not.toBeNull();
     });
 
+    it('visibilidade aparece em selo com ícone, diferente para público e privado', async () => {
+        await setup([{ ...OWN, visibility: 'PRIVATE' }, FOREIGN]);
+        const tag = (id: number) => row(id).querySelector('[data-visibility]') as HTMLElement;
+        expect(tag(1).textContent).toContain('Privado');
+        expect(tag(1).querySelector('.pi-lock')).not.toBeNull();
+        expect(tag(2).textContent).toContain('Público');
+        expect(tag(2).querySelector('.pi-globe')).not.toBeNull();
+    });
+
     it('agente não editável mostra Visualizar e Copiar, sem Editar/Excluir', async () => {
         await setup([OWN, FOREIGN]);
         expect(buttonLabels(row(2))).toEqual(jasmine.arrayWithExactContents(['Visualizar', 'Copiar']));

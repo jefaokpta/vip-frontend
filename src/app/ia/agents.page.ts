@@ -86,7 +86,14 @@ const AUTO_OPTIONS: AutoOption[] = [
                                 }
                             </td>
                             <td>{{ agent.description ?? '-' }}</td>
-                            <td>{{ agent.visibility === 'PUBLIC' ? 'Público' : 'Privado' }}</td>
+                            <td>
+                                <p-tag
+                                    data-visibility
+                                    [value]="agent.visibility === 'PUBLIC' ? 'Público' : 'Privado'"
+                                    [icon]="agent.visibility === 'PUBLIC' ? 'pi pi-globe' : 'pi pi-lock'"
+                                    [severity]="agent.visibility === 'PUBLIC' ? 'info' : 'warn'"
+                                />
+                            </td>
                             <td>
                                 <p-tag
                                     [value]="agent.active ? 'Ativo' : 'Inativo'"
