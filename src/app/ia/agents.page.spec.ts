@@ -99,6 +99,47 @@ describe('AgentsPage', () => {
         expect(tag(2).querySelector('.pi-globe')).not.toBeNull();
     });
 
+    it('busca filtra as duas tabelas por nome e descrição, sem diferenciar acento e maiúsculas', async () => {
+        await setup([
+            { ...OWN, name: 'Resumo', description: 'Análise da ligação' },
+            { ...INACTIVE, name: 'Vendas' },
+            FOREIGN
+        ]);
+        const input = fixture.nativeElement.querySelector('[data-agent-search]') as HTMLInputElement;
+        const search = (value: string) => {
+            input.value = value;
+            input.dispatchEvent(new Event('input'));
+            fixture.detectChanges();
+        };
+        search(' LIGACAO ');
+        expect([1, 2, 3].map((id) => row(id) !== null)).toEqual([true, false, false]);
+        expect(text()).toContain('Nenhum agente encontrado.');
+        search('alheio');
+        expect([1, 2, 3].map((id) => row(id) !== null)).toEqual([false, true, false]);
+        search('');
+        expect([1, 2, 3].map((id) => row(id) !== null)).toEqual([true, true, true]);
+    });
+
+    it('ordena por visibilidade e por situação', async () => {
+        await setup([
+            { ...OWN, id: 1, visibility: 'PUBLIC', active: true },
+            { ...OWN, id: 2, visibility: 'PRIVATE', active: true },
+            { ...OWN, id: 3, visibility: 'PUBLIC', active: false }
+        ]);
+        const own = fixture.nativeElement.querySelector('[data-agent-section="own"]') as HTMLElement;
+        const firstId = () => own.querySelector('[data-agent-id]')?.getAttribute('data-agent-id');
+        const sortBy = (field: string) => {
+            (own.querySelector(`th[data-sort="${field}"]`) as HTMLElement).click();
+            fixture.detectChanges();
+        };
+        sortBy('visibility');
+        expect(firstId()).toBe('2');
+        sortBy('active');
+        expect(firstId()).toBe('3');
+        sortBy('active');
+        expect(firstId()).not.toBe('3');
+    });
+
     it('agente não editável mostra Visualizar e Copiar, sem Editar/Excluir', async () => {
         await setup([OWN, FOREIGN]);
         expect(buttonLabels(row(2))).toEqual(jasmine.arrayWithExactContents(['Visualizar', 'Copiar']));

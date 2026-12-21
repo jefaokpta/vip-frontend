@@ -8,6 +8,9 @@ import { Card } from 'primeng/card';
 import { ConfirmDialog } from 'primeng/confirmdialog';
 import { TableModule } from 'primeng/table';
 import { Tag } from 'primeng/tag';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
+import { InputText } from 'primeng/inputtext';
 import { Toast } from 'primeng/toast';
 import { Select } from 'primeng/select';
 import { Tooltip } from 'primeng/tooltip';
@@ -29,6 +32,11 @@ const AUTO_OPTIONS: AutoOption[] = [
     { label: 'Ambas', value: 'BOTH' }
 ];
 
+/** Minúsculas e sem acentos, para a busca. */
+function searchable(text: string): string {
+    return text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+}
+
 /** CRUD dos agentes de IA visíveis para a empresa. Agentes de outras empresas são só leitura, mas podem ser copiados. */
 @Component({
     selector: 'p-agents-page',
@@ -40,6 +48,9 @@ const AUTO_OPTIONS: AutoOption[] = [
         Card,
         ConfirmDialog,
         FormsModule,
+        IconField,
+        InputIcon,
+        InputText,
         RouterLink,
         TableModule,
         Tag,
@@ -57,6 +68,19 @@ const AUTO_OPTIONS: AutoOption[] = [
                     }
                 </div>
             </ng-template>
+            <p-iconfield class="block mb-6 md:max-w-md">
+                <p-inputicon class="pi pi-search" />
+                <input
+                    pInputText
+                    data-agent-search
+                    type="text"
+                    class="w-full"
+                    placeholder="Pesquisar por nome ou descrição"
+                    aria-label="Pesquisar agentes por nome ou descrição"
+                    [ngModel]="search()"
+                    (ngModelChange)="search.set($event)"
+                />
+            </p-iconfield>
             <section data-agent-section="own" class="mb-8">
                 <h3 class="font-semibold text-lg mb-2">Meus Agentes</h3>
                 <ng-container *ngTemplateOutlet="agentTable; context: { $implicit: ownAgents() }" />
@@ -71,8 +95,10 @@ const AUTO_OPTIONS: AutoOption[] = [
                         <tr>
                             <th>Nome</th>
                             <th>Descrição</th>
-                            <th>Visibilidade</th>
-                            <th>Situação</th>
+                            <th pSortableColumn="visibility" data-sort="visibility">
+                                Visibilidade <p-sortIcon field="visibility" />
+                            </th>
+                            <th pSortableColumn="active" data-sort="active">Situação <p-sortIcon field="active" /></th>
                             <th>Automático</th>
                             <th class="text-right">Ações</th>
                         </tr>
@@ -160,7 +186,9 @@ const AUTO_OPTIONS: AutoOption[] = [
                     </ng-template>
                     <ng-template #emptymessage>
                         <tr>
-                            <td colspan="6">Nenhum agente cadastrado.</td>
+                            <td colspan="6">
+                                {{ search().trim() ? 'Nenhum agente encontrado.' : 'Nenhum agente cadastrado.' }}
+                            </td>
                         </tr>
                     </ng-template>
                 </p-table>
@@ -172,10 +200,16 @@ const AUTO_OPTIONS: AutoOption[] = [
 })
 export class AgentsPage implements OnInit {
     readonly agents = signal<Agent[]>([]);
+    readonly search = signal('');
+    /** Agentes cujo nome ou descrição contém a busca. */
+    private readonly foundAgents = computed(() => {
+        const term = searchable(this.search().trim());
+        return this.agents().filter((a) => searchable(`${a.name}\n${a.description ?? ''}`).includes(term));
+    });
     /** Da própria empresa (editáveis por ela, inclusive os inativos). */
-    readonly ownAgents = computed(() => this.agents().filter((a) => !a.platform && a.editable));
+    readonly ownAgents = computed(() => this.foundAgents().filter((a) => !a.platform && a.editable));
     /** Da plataforma e públicos de outras empresas. */
-    readonly platformAgents = computed(() => this.agents().filter((a) => a.platform || !a.editable));
+    readonly platformAgents = computed(() => this.foundAgents().filter((a) => a.platform || !a.editable));
     readonly loading = signal(true);
     /** Administradores gerenciam; supervisor com módulo IA só visualiza. */
     readonly canManage = inject(UserService).getUser().roles.includes(RoleEnum.ROLE_COMPANY_ADMIN);
