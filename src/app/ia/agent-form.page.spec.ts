@@ -197,6 +197,20 @@ describe('AgentFormPage', () => {
         expect(text()).not.toContain('está desativado no automático');
     });
 
+    it('tipo só é escolhido na criação; na edição fica travado e a validação do proativo continua', async () => {
+        await setup('new');
+        expect(page.form.controls.kind.enabled).toBeTrue();
+        TestBed.resetTestingModule();
+        await setup('edit', 5, PROACTIVE);
+        expect(page.form.controls.kind.disabled).toBeTrue();
+        expect(page.form.valid).toBeTrue();
+        service.update.and.resolveTo(PROACTIVE);
+        await page.onSubmit();
+        expect(service.update).toHaveBeenCalledWith(5, jasmine.objectContaining({ kind: 'PROACTIVE' }));
+        page.form.patchValue({ scheduleHours: [] });
+        expect(page.form.valid).toBeFalse();
+    });
+
     it('origem lista só agentes por chamada ativos, exceto o próprio', async () => {
         await setup('edit', 5, PROACTIVE);
         service.list.and.resolveTo([LABELS, PROACTIVE, OTHER, { ...OTHER, id: 9, active: false }]);

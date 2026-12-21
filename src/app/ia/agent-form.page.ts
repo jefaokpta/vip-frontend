@@ -1,5 +1,12 @@
 import { Component, OnInit, signal } from '@angular/core';
-import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import {
+    AbstractControl,
+    FormBuilder,
+    FormGroup,
+    ReactiveFormsModule,
+    ValidationErrors,
+    Validators
+} from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Button } from 'primeng/button';
 import { Card } from 'primeng/card';
@@ -29,7 +36,8 @@ export const hourLabel = (h: number) => `${String(h).padStart(2, '0')}h`;
 
 /** Proativo exige agente de origem, ao menos uma hora e um dia. */
 function proactiveFields(group: AbstractControl): ValidationErrors | null {
-    const v = group.value;
+    // getRawValue: na edição o tipo fica desabilitado e não entra em `value`
+    const v = (group as FormGroup).getRawValue();
     if (v.kind !== 'PROACTIVE') return null;
     const missing = !v.sourceAgentId || !v.scheduleHours?.length || !v.scheduleDays?.length;
     return missing ? { proactive: true } : null;
@@ -84,6 +92,9 @@ function notBlank(control: AbstractControl): ValidationErrors | null {
                         optionValue="value"
                         formControlName="kind"
                     />
+                    @if (mode === 'new') {
+                        <small class="text-gray-500 block mt-2">Não pode ser alterado depois de criado.</small>
+                    }
                 </div>
 
                 <div class="field mb-4">
@@ -249,6 +260,8 @@ export class AgentFormPage implements OnInit {
             this.pageTitle.set(this.mode === 'view' ? agent.name : 'Editar agente');
             this.form.patchValue({ ...agent, description: agent.description ?? '' });
             if (this.mode === 'view') this.form.disable();
+            // o tipo é escolhido só na criação
+            else this.form.controls.kind.disable();
             await this.loadSources(agent.id);
         } catch {
             await this.router.navigate(LIST_ROUTE);
