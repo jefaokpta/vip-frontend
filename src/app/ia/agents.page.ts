@@ -68,7 +68,7 @@ function searchable(text: string): string {
                     }
                 </div>
             </ng-template>
-            <p-iconfield class="block mb-6 md:max-w-md">
+            <p-iconfield class="block mb-6 md:max-w-md md:ml-auto">
                 <p-inputicon class="pi pi-search" />
                 <input
                     pInputText
