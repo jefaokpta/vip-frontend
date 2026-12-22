@@ -385,12 +385,12 @@ describe('ReportPage', () => {
             const page = fixture.componentInstance;
             expect(fixture.nativeElement.querySelector('[data-testid="conversation-search"]')).not.toBeNull();
 
-            page.conversationQuery.set('  cancelar ');
+            page.conversationQuery.set('  quero cancelar o plano ');
             await page.searchConversation();
             fixture.detectChanges();
 
             const call = searchServiceSpy.search.calls.mostRecent().args[0];
-            expect(call.query).toBe('cancelar');
+            expect(call.query).toBe('quero cancelar o plano');
             expect(call.from).toBe(call.to);
             expect(page.filteredCdrs().map((c) => c.uniqueId)).toEqual(['c', 'a']);
             expect(page.totalCalls()).toBe(2);
@@ -406,7 +406,7 @@ describe('ReportPage', () => {
             searchServiceSpy.search.and.resolveTo(response());
             const fixture = await setup();
             const page = fixture.componentInstance;
-            page.conversationQuery.set('cancelar');
+            page.conversationQuery.set('quero cancelar o plano');
             await page.searchConversation();
             page.statusFilter.set('ANSWERED');
             expect(page.filteredCdrs().map((c) => c.uniqueId)).toEqual(['a']);
@@ -416,7 +416,7 @@ describe('ReportPage', () => {
             searchServiceSpy.search.and.resolveTo(response());
             const fixture = await setup();
             const page = fixture.componentInstance;
-            page.conversationQuery.set('cancelar');
+            page.conversationQuery.set('quero cancelar o plano');
             await page.searchConversation();
             page.clearSearch();
             expect(page.filteredCdrs().length).toBe(3);
@@ -435,9 +435,9 @@ describe('ReportPage', () => {
             );
             const fixture = await setup();
             const page = fixture.componentInstance;
-            page.conversationQuery.set('velha');
+            page.conversationQuery.set('busca velha e demorada');
             const old = page.searchConversation();
-            page.conversationQuery.set('nova');
+            page.conversationQuery.set('busca nova e mais rápida');
             await page.searchConversation();
             resolveOld(response());
             await old;
@@ -454,7 +454,7 @@ describe('ReportPage', () => {
             const fixture = await setup();
             const page = fixture.componentInstance;
             page.dateRange.set([new Date(2026, 11, 15), new Date(2026, 11, 20)]);
-            page.conversationQuery.set('cancelar');
+            page.conversationQuery.set('quero cancelar o plano');
             await page.searchConversation();
             fixture.detectChanges();
             expect(fixture.nativeElement.textContent).toContain('10/12/2026, faixa Média');
@@ -465,15 +465,36 @@ describe('ReportPage', () => {
             expect(start).toEqual(new Date(2026, 11, 10));
             expect(end.getDate()).toBe(20);
             const again = searchServiceSpy.search.calls.mostRecent().args[0];
-            expect(again).toEqual({ query: 'cancelar', from: '2026-12-10', to: '2026-12-20' });
+            expect(again).toEqual({ query: 'quero cancelar o plano', from: '2026-12-10', to: '2026-12-20' });
             expect(page.searchResult()!.results.length).toBe(2);
+        });
+
+        it('exige pelo menos 16 caracteres para buscar', async () => {
+            const fixture = await setup();
+            const page = fixture.componentInstance;
+            const button = () =>
+                fixture.nativeElement.querySelector(
+                    '[data-testid="conversation-search-button"] button'
+                ) as HTMLButtonElement;
+
+            page.conversationQuery.set('   cancelar plano  ');
+            fixture.detectChanges();
+            expect(page.canSearchConversation()).toBeFalse();
+            expect(button().disabled).toBeTrue();
+            await page.searchConversation();
+            expect(searchServiceSpy.search).not.toHaveBeenCalled();
+
+            page.conversationQuery.set('cancelar o plano');
+            fixture.detectChanges();
+            expect(page.canSearchConversation()).toBeTrue();
+            expect(button().disabled).toBeFalse();
         });
 
         it('busca ocupada avisa sem apagar a tela', async () => {
             searchServiceSpy.search.and.rejectWith(new HttpErrorResponse({ status: 429 }));
             const fixture = await setup();
             const page = fixture.componentInstance;
-            page.conversationQuery.set('cancelar');
+            page.conversationQuery.set('quero cancelar o plano');
             await page.searchConversation();
             expect(page.searchResult()).toBeNull();
             expect(page.searching()).toBeFalse();

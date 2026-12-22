@@ -87,6 +87,9 @@ const NO_SUMMARIES: ProactiveDaily[] = [];
 /** Período máximo do relatório (e da busca), em dias. */
 const MAX_RANGE_DAYS = 61;
 
+/** Textos curtos demais trazem resultados vagos; o botão só libera a partir daqui. */
+const MIN_QUERY_CHARS = 16;
+
 function parseDay(day: string): Date {
     const [y, m, d] = day.split('-').map(Number);
     return new Date(y, m - 1, d);
@@ -238,7 +241,13 @@ interface StatusOption {
                         label="Buscar"
                         icon="pi pi-search"
                         [loading]="searching()"
-                        [disabled]="!conversationQuery().trim() || loading()"
+                        [disabled]="!canSearchConversation() || loading()"
+                        [pTooltip]="
+                            canSearchConversation()
+                                ? ''
+                                : 'Digite pelo menos ' + minQueryChars + ' caracteres para dar contexto à busca'
+                        "
+                        tooltipPosition="top"
                         (onClick)="searchConversation()"
                     />
                 </div>
@@ -479,6 +488,9 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     /** Busca na conversa: só para quem vê IA e com a busca ligada na plataforma. */
     readonly searchAvailable = signal(false);
     readonly conversationQuery = signal('');
+    /** Mínimo de caracteres para a busca ter contexto suficiente. */
+    readonly minQueryChars = MIN_QUERY_CHARS;
+    readonly canSearchConversation = computed(() => this.conversationQuery().trim().length >= MIN_QUERY_CHARS);
     readonly searching = signal(false);
     /** Resultado da busca; enquanto existir, a tela mostra só as chamadas encontradas, por relevância. */
     readonly searchResult = signal<ConversationSearchResponse | null>(null);
@@ -727,7 +739,7 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     /** Busca o texto no período mostrado; uma nova busca ou troca de período descarta a anterior. */
     async searchConversation(): Promise<void> {
         const query = this.conversationQuery().trim();
-        if (!query || this.loading()) return;
+        if (query.length < MIN_QUERY_CHARS || this.loading()) return;
         const id = ++this.searchRequestId;
         const [from, to] = this.periodDays();
         this.searching.set(true);
