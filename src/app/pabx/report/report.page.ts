@@ -239,7 +239,7 @@ interface StatusOption {
                     <p-button
                         data-testid="conversation-search-button"
                         label="Buscar"
-                        icon="pi pi-search"
+                        icon="pi pi-sparkles"
                         [loading]="searching()"
                         [disabled]="!canSearchConversation() || loading()"
                         [pTooltip]="
