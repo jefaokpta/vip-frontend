@@ -17,6 +17,16 @@ function row(patch: Partial<ReportCsvRow> = {}): ReportCsvRow {
 }
 
 describe('report-csv', () => {
+    it('com busca na conversa, acrescenta relevância e trecho', () => {
+        const lines = buildReportCsv([
+            row({ match: { band: 'HIGH', excerpt: 'Cliente: quero cancelar; agora' } }),
+            row()
+        ]).split('\r\n');
+        expect(lines[0]).toBe('\ufeff' + HEADER + ';Relevância;Trecho');
+        expect(lines[1]).toContain(';0,35;Alta;"Cliente: quero cancelar; agora"');
+        expect(lines[2].endsWith(';0,35;;')).toBeTrue();
+    });
+
     it('começa com BOM e cabeçalho', () => {
         expect(buildReportCsv([])).toBe('﻿' + HEADER + '\r\n');
     });

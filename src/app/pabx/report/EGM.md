@@ -32,3 +32,12 @@ Relatório de chamadas (CDRs) com filtros, gráfico por hora/dia e detalhe da ch
 
 ## Verification
 - Run: `npm test` (na raiz de `frontend/`)
+
+## Busca na conversa (busca semântica)
+
+- `search.service.ts`: `status()` (`GET /search/status`) e `search()` (`POST /search`, 20 s) no vip-ia.
+- `report.page.ts`: campo "Buscar na conversa" só para quem vê os resumos proativos (`canSeeProactive`) e com a
+  busca ligada na plataforma. O resultado fica em `searchResult`; com ele, `filteredCdrs` mostra só as chamadas
+  encontradas, por relevância, e tabela, KPIs, gráfico e CSV seguem essa lista. Colunas extras de faixa e trecho;
+  aviso com contagem, cobertura e "Limpar busca"; sem candidatas, "Aumentar período" até a mais parecida (máximo de
+  2 meses) e repete a busca. Trocar o período limpa a busca; resposta de busca antiga é descartada.

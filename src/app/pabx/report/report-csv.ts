@@ -5,6 +5,7 @@
 
 import { formatNumber } from '@angular/common';
 import { dispositionTranslate, formatDate, formatDuration } from '@/pabx/report/cdr-format';
+import { BAND_LABEL, SimilarityBand } from '@/types/search';
 
 export interface ReportCsvRow {
     startTime: Date | string;
@@ -15,6 +16,8 @@ export interface ReportCsvRow {
     costCenter: string;
     billableSeconds: number;
     cost: number;
+    /** Com busca na conversa ativa: faixa e trecho que casou. */
+    match?: { band: SimilarityBand; excerpt: string };
 }
 
 const HEADER = [
@@ -40,6 +43,8 @@ function escapeField(value: unknown): string {
 }
 
 export function buildReportCsv(rows: ReportCsvRow[]): string {
+    const withMatch = rows.some((r) => r.match);
+    const header = withMatch ? [...HEADER, 'Relevância', 'Trecho'] : HEADER;
     const lines = rows.map((r) =>
         [
             formatDate(r.startTime),
@@ -52,12 +57,13 @@ export function buildReportCsv(rows: ReportCsvRow[]): string {
             formatDuration(r.billableSeconds ?? 0),
             formatNumber(r.cost ?? 0, 'en-US', '1.2-2')
                 .replace(/,/g, '')
-                .replace('.', ',')
+                .replace('.', ','),
+            ...(withMatch ? [r.match ? BAND_LABEL[r.match.band] : '', r.match?.excerpt ?? ''] : [])
         ]
             .map(escapeField)
             .join(';')
     );
-    return '﻿' + [HEADER.join(';'), ...lines].map((l) => l + '\r\n').join('');
+    return '﻿' + [header.join(';'), ...lines].map((l) => l + '\r\n').join('');
 }
 
 function isoDate(d: Date): string {

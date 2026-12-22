@@ -67,6 +67,15 @@ import { ProactiveDayResultsComponent } from '@/ia/proactive-day-results.compone
 import { canSeeProactive, dayInBrasilia } from '@/ia/proactive-results.component';
 import { ProactiveDaily } from '@/types/agent';
 import { AccountCodeService } from '@/pabx/accountcode/account-code.service';
+import { SearchService } from '@/pabx/report/search.service';
+import {
+    BAND_LABEL,
+    BAND_SEVERITY,
+    ConversationSearchHit,
+    ConversationSearchResponse,
+    SimilarityBand
+} from '@/types/search';
+import { HttpErrorResponse } from '@angular/common/http';
 
 /** Dia da chamada em Brasília, o mesmo fuso dos resumos proativos; vazio sem data. */
 function callDay(cdr: Cdr): string {
@@ -74,6 +83,19 @@ function callDay(cdr: Cdr): string {
 }
 
 const NO_SUMMARIES: ProactiveDaily[] = [];
+
+/** Período máximo do relatório (e da busca), em dias. */
+const MAX_RANGE_DAYS = 61;
+
+function parseDay(day: string): Date {
+    const [y, m, d] = day.split('-').map(Number);
+    return new Date(y, m - 1, d);
+}
+
+function formatDay(day: string): string {
+    const [y, m, d] = day.split('-');
+    return `${d}/${m}/${y}`;
+}
 
 interface StatusOption {
     label: string;
@@ -196,6 +218,75 @@ interface StatusOption {
                 <p-chart type="line" height="280" [data]="chartData" [options]="chartOptions"></p-chart>
             </div>
 
+            @if (searchAvailable()) {
+                <div class="flex flex-col sm:flex-row gap-2 mb-3" data-testid="conversation-search">
+                    <p-iconfield class="flex-1">
+                        <p-inputicon class="pi pi-comments" />
+                        <input
+                            pInputText
+                            type="text"
+                            class="w-full"
+                            maxlength="500"
+                            placeholder="Buscar na conversa: um assunto, uma frase dita ou uma situação"
+                            [ngModel]="conversationQuery()"
+                            (ngModelChange)="conversationQuery.set($event)"
+                            (keydown.enter)="searchConversation()"
+                        />
+                    </p-iconfield>
+                    <p-button
+                        data-testid="conversation-search-button"
+                        label="Buscar"
+                        icon="pi pi-search"
+                        [loading]="searching()"
+                        [disabled]="!conversationQuery().trim() || loading()"
+                        (onClick)="searchConversation()"
+                    />
+                </div>
+            }
+
+            @if (searchResult(); as result) {
+                <div
+                    data-testid="search-notice"
+                    class="flex flex-col md:flex-row md:items-center justify-between gap-2 rounded-lg px-4 py-3 mb-3 bg-primary-50 dark:bg-primary-900/20"
+                >
+                    <div class="flex flex-col gap-1">
+                        <span class="font-semibold">{{ searchSummary() }}</span>
+                        <span class="text-sm text-surface-600 dark:text-surface-300">
+                            Buscou em {{ result.coverage.indexed }} de {{ result.coverage.total }} chamadas transcritas
+                            do período.
+                            @if (result.truncated) {
+                                A busca demorou e parou antes do fim; refine o texto ou reduza o período.
+                            }
+                        </span>
+                        @if (result.results.length === 0 && result.closestOutside; as closest) {
+                            <span class="text-sm" data-testid="closest-outside">
+                                Mais parecida fora do período: {{ formatDay(closest.date) }}, faixa
+                                {{ bandLabelOf(closest.band) }}.
+                            </span>
+                        }
+                    </div>
+                    <div class="flex gap-2">
+                        @if (result.results.length === 0 && result.closestOutside) {
+                            <p-button
+                                data-testid="expand-period"
+                                label="Aumentar período"
+                                icon="pi pi-calendar-plus"
+                                outlined
+                                (onClick)="expandToClosest()"
+                            />
+                        }
+                        <p-button
+                            data-testid="clear-search"
+                            label="Limpar busca"
+                            icon="pi pi-times"
+                            severity="secondary"
+                            outlined
+                            (onClick)="clearSearch()"
+                        />
+                    </div>
+                </div>
+            }
+
             <!-- Search -->
             <div class="flex justify-end gap-2 mb-2">
                 <p-button
@@ -250,6 +341,10 @@ interface StatusOption {
                             <p-sortIcon field="cost"></p-sortIcon>
                         </th>
                         <th class="text-center">Análise</th>
+                        @if (searchResult()) {
+                            <th>Relevância</th>
+                            <th>Trecho</th>
+                        }
                         <th>Ações</th>
                     </tr>
                 </ng-template>
@@ -258,7 +353,7 @@ interface StatusOption {
                     @if (daySummaries(dataTable, rowIndex); as summaries) {
                         @if (summaries.length > 0) {
                             <tr [attr.data-day-summary]="cdr.day">
-                                <td colspan="9" class="bg-primary-50 dark:bg-primary-900/20">
+                                <td [attr.colspan]="columnCount()" class="bg-primary-50 dark:bg-primary-900/20">
                                     <p-proactive-day-results [summaries]="summaries" />
                                 </td>
                             </tr>
@@ -298,6 +393,26 @@ interface StatusOption {
                                 ></i>
                             }
                         </td>
+                        @if (searchResult()) {
+                            <td>
+                                @if (cdr.match; as match) {
+                                    <p-tag [value]="bandLabelOf(match.band)" [severity]="bandSeverityOf(match.band)" />
+                                }
+                            </td>
+                            <td class="max-w-md">
+                                @if (cdr.match; as match) {
+                                    <span class="line-clamp-2 text-sm" [pTooltip]="match.excerpt" tooltipPosition="top">
+                                        {{ match.excerpt }}
+                                    </span>
+                                    @if (match.moreMatches > 0) {
+                                        <span class="text-xs text-surface-500">
+                                            +{{ match.moreMatches }}
+                                            {{ match.moreMatches === 1 ? 'trecho' : 'trechos' }}
+                                        </span>
+                                    }
+                                }
+                            </td>
+                        }
                         <td>
                             <p-button
                                 icon="pi pi-search"
@@ -314,14 +429,20 @@ interface StatusOption {
 
                 <ng-template pTemplate="emptymessage">
                     <tr>
-                        <td colspan="9">
+                        <td [attr.colspan]="columnCount()">
                             @if (loading()) {
                                 <div class="flex justify-center p-4">
                                     <p-progress-spinner [style]="{ width: '2rem', height: '2rem' }" />
                                 </div>
                             }
                             @if (!loading()) {
-                                <div class="text-center p-4">Nenhuma chamada encontrada.</div>
+                                <div class="text-center p-4">
+                                    {{
+                                        searchResult()
+                                            ? 'Nenhuma chamada parecida encontrada no período.'
+                                            : 'Nenhuma chamada encontrada.'
+                                    }}
+                                </div>
                             }
                         </td>
                     </tr>
@@ -337,6 +458,7 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     private readonly userService = inject(UserService);
     private readonly injector = inject(Injector);
     private readonly agentService = inject(AgentService);
+    private readonly searchService = inject(SearchService);
 
     /** Último resumo de cada agente proativo, por dia (AAAA-MM-DD). */
     private readonly summariesByDay = signal<Map<string, ProactiveDaily[]>>(new Map());
@@ -354,7 +476,22 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     readonly loading = signal<boolean>(!this.reportState.loaded());
     readonly costCenterLabelsByCode = signal<Map<string, string>>(new Map());
 
+    /** Busca na conversa: só para quem vê IA e com a busca ligada na plataforma. */
+    readonly searchAvailable = signal(false);
+    readonly conversationQuery = signal('');
+    readonly searching = signal(false);
+    /** Resultado da busca; enquanto existir, a tela mostra só as chamadas encontradas, por relevância. */
+    readonly searchResult = signal<ConversationSearchResponse | null>(null);
+    readonly columnCount = computed(() => (this.searchResult() ? 11 : 9));
+    readonly searchSummary = computed(() => {
+        const count = this.filteredCdrs().length;
+        if (count === 0) return 'Nenhuma chamada parecida no período';
+        return count === 1 ? '1 chamada parecida' : `${count} chamadas parecidas`;
+    });
+
     @ViewChild('dataTable') dt!: Table;
+
+    private searchRequestId = 0;
 
     private requestId = 0;
     private themeSubscription: Subscription;
@@ -370,10 +507,24 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     chartData: any;
     chartOptions: any;
 
+    /** Melhor trecho de cada chamada encontrada, na ordem de relevância. */
+    private readonly hitsByCdr = computed(() => {
+        const result = this.searchResult();
+        return result ? new Map(result.results.map((hit) => [hit.cdrUniqueId, hit])) : null;
+    });
+
     readonly filteredCdrs = computed(() => {
         const status = this.statusFilter();
         const costCenter = this.costCenterFilter();
-        return this.cdrs().filter(
+        const hits = this.hitsByCdr();
+        let list = this.cdrs();
+        if (hits) {
+            const rank = new Map([...hits.keys()].map((id, i) => [id, i]));
+            list = list
+                .filter((c) => rank.has(c.uniqueId))
+                .sort((a, b) => rank.get(a.uniqueId)! - rank.get(b.uniqueId)!);
+        }
+        return list.filter(
             (c) =>
                 (!status || c.disposition === status) && (costCenter === null || (c.accountCode ?? '') === costCenter)
         );
@@ -445,7 +596,8 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
             dateLabel: formatDate(cdr.startTime),
             day: callDay(cdr),
             displaySrc: cdr.userfield === 'OUTBOUND' ? cdr.peer : cdr.src,
-            costCenter: costCenterLabel(cdr.accountCode, labelsByCode)
+            costCenter: costCenterLabel(cdr.accountCode, labelsByCode),
+            match: this.hitsByCdr()?.get(cdr.uniqueId) as ConversationSearchHit | undefined
         }));
     });
 
@@ -491,6 +643,12 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     ngOnInit(): void {
         if (!this.reportState.loaded()) {
             this.load(() => this.reportService.findToday());
+        }
+        if (canSeeProactive(this.userService)) {
+            this.searchService
+                .status()
+                .then((enabled) => this.searchAvailable.set(enabled))
+                .catch(() => this.searchAvailable.set(false));
         }
         this.accountCodeService
             .findAll()
@@ -553,13 +711,88 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
      * de data (nas outras ordenações os dias ficam misturados).
      */
     daySummaries(table: Table, index: number): ProactiveDaily[] {
-        if (this.summariesByDay().size === 0 || (table.sortField && table.sortField !== 'startTime')) {
+        if (
+            this.searchResult() ||
+            this.summariesByDay().size === 0 ||
+            (table.sortField && table.sortField !== 'startTime')
+        ) {
             return NO_SUMMARIES;
         }
         const rows = table.filteredValue ?? table.value;
         const day = rows[index]?.day;
         if (!day || rows[index - 1]?.day === day) return NO_SUMMARIES;
         return this.summariesByDay().get(day) ?? NO_SUMMARIES;
+    }
+
+    /** Busca o texto no período mostrado; uma nova busca ou troca de período descarta a anterior. */
+    async searchConversation(): Promise<void> {
+        const query = this.conversationQuery().trim();
+        if (!query || this.loading()) return;
+        const id = ++this.searchRequestId;
+        const [from, to] = this.periodDays();
+        this.searching.set(true);
+        try {
+            const result = await this.searchService.search({ query, from, to });
+            if (id !== this.searchRequestId) return;
+            this.searchResult.set(result);
+            this.dt?.reset();
+            if (this.searchText()) this.dt?.filterGlobal(this.searchText(), 'contains');
+        } catch (error) {
+            if (id !== this.searchRequestId) return;
+            const busy = error instanceof HttpErrorResponse && error.status === 429;
+            this.messageService.add({
+                severity: busy ? 'warn' : 'error',
+                summary: busy ? 'Busca ocupada' : 'Erro na busca',
+                detail: busy
+                    ? 'Muitas buscas ao mesmo tempo; tente de novo em instantes.'
+                    : 'Tente novamente mais tarde.',
+                life: 10_000
+            });
+        } finally {
+            if (id === this.searchRequestId) this.searching.set(false);
+        }
+    }
+
+    clearSearch(): void {
+        this.searchRequestId++;
+        this.searching.set(false);
+        this.searchResult.set(null);
+    }
+
+    /** Amplia o período até a chamada mais parecida (máximo de 2 meses) e repete a busca. */
+    async expandToClosest(): Promise<void> {
+        const closest = this.searchResult()?.closestOutside;
+        if (!closest) return;
+        const query = this.conversationQuery();
+        const [currentFrom, currentTo] = this.periodDays().map(parseDay);
+        const target = parseDay(closest.date);
+        let start = target < currentFrom ? target : currentFrom;
+        let end = target > currentTo ? target : currentTo;
+        if ((end.getTime() - start.getTime()) / 86_400_000 > MAX_RANGE_DAYS) {
+            if (target < currentFrom) {
+                end = new Date(start);
+                end.setDate(end.getDate() + MAX_RANGE_DAYS);
+            } else {
+                start = new Date(end);
+                start.setDate(start.getDate() - MAX_RANGE_DAYS);
+            }
+        }
+        this.dateRange.set([start, end]);
+        const endOfDay = new Date(end);
+        endOfDay.setHours(23, 59, 59, 999);
+        this.statusFilter.set(null);
+        this.costCenterFilter.set(null);
+        await this.load(() => this.reportService.findByDateRange(start, endOfDay));
+        this.conversationQuery.set(query);
+        await this.searchConversation();
+    }
+
+    /** Período mostrado em datas de Brasília (AAAA-MM-DD); sem período, hoje. */
+    private periodDays(): [string, string] {
+        const [start, end] = this.dateRange();
+        const from = start ? dayInBrasilia(new Date(start)) : dayInBrasilia(new Date());
+        const to = end ? dayInBrasilia(new Date(end)) : from;
+        return [from, to];
     }
 
     /** Sem resumo (falha, sem permissão ou dia sem execução) o relatório aparece normalmente, sem a linha. */
@@ -621,13 +854,22 @@ export class ReportPage implements OnInit, AfterViewInit, OnDestroy {
     }
 
     protected readonly formatDuration = formatDuration;
+    protected readonly formatDay = formatDay;
+    protected bandLabelOf(band: SimilarityBand): string {
+        return BAND_LABEL[band];
+    }
+
+    protected bandSeverityOf(band: SimilarityBand): 'success' | 'info' | 'secondary' {
+        return BAND_SEVERITY[band];
+    }
     protected readonly dispositionSeverity = dispositionSeverity;
     protected readonly dispositionTranslate = dispositionTranslate;
 
-    private load(fetch: () => Promise<Cdr[]>): void {
+    private load(fetch: () => Promise<Cdr[]>): Promise<void> {
         const id = ++this.requestId;
+        this.clearSearch();
         this.loading.set(true);
-        fetch()
+        return fetch()
             .then((cdrs) => {
                 if (id !== this.requestId) return;
                 this.reportState.setCdrs(cdrs);

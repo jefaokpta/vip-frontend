@@ -12,6 +12,9 @@ import { AgentService } from '@/ia/agent.service';
 import { ProactiveDaily } from '@/types/agent';
 import { ModuleEnum } from '@/types/module-enum';
 import { RoleEnum } from '@/types/role-enum';
+import { SearchService } from '@/pabx/report/search.service';
+import { ConversationSearchResponse } from '@/types/search';
+import { HttpErrorResponse } from '@angular/common/http';
 
 describe('ReportPage', () => {
     let reportServiceSpy: jasmine.SpyObj<ReportService>;
@@ -20,6 +23,7 @@ describe('ReportPage', () => {
     let services: ServiceEnum[];
     let modules: ModuleEnum[];
     let agentServiceSpy: jasmine.SpyObj<AgentService>;
+    let searchServiceSpy: jasmine.SpyObj<SearchService>;
 
     const cdrsFixture: Cdr[] = [{ id: 1, disposition: 'ANSWERED' } as Cdr];
 
@@ -28,6 +32,8 @@ describe('ReportPage', () => {
         modules = [];
         agentServiceSpy = jasmine.createSpyObj('AgentService', ['proactiveDaily']);
         agentServiceSpy.proactiveDaily.and.resolveTo([]);
+        searchServiceSpy = jasmine.createSpyObj('SearchService', ['status', 'search']);
+        searchServiceSpy.status.and.resolveTo(true);
         transcriptionServiceSpy = jasmine.createSpyObj('TranscriptionService', ['findStatuses']);
         transcriptionServiceSpy.findStatuses.and.resolveTo([]);
         reportServiceSpy = jasmine.createSpyObj('ReportService', ['findToday', 'findByDateRange', 'findById']);
@@ -44,6 +50,7 @@ describe('ReportPage', () => {
                 { provide: AccountCodeService, useValue: accountCodeServiceSpy },
                 { provide: TranscriptionService, useValue: transcriptionServiceSpy },
                 { provide: AgentService, useValue: agentServiceSpy },
+                { provide: SearchService, useValue: searchServiceSpy },
                 {
                     provide: UserService,
                     useValue: {
@@ -307,6 +314,169 @@ describe('ReportPage', () => {
             agentServiceSpy.proactiveDaily.and.rejectWith(new Error('timeout'));
             const fixture = await render();
             expect(rows(fixture.nativeElement)).toEqual(['1', '2', '3', '4']);
+        });
+    });
+
+    describe('busca na conversa', () => {
+        const cdrs = [
+            { id: 1, uniqueId: 'a', disposition: 'ANSWERED', startTime: '2026-12-20T13:00:00Z' },
+            { id: 2, uniqueId: 'b', disposition: 'ANSWERED', startTime: '2026-12-20T14:00:00Z' },
+            { id: 3, uniqueId: 'c', disposition: 'NO ANSWER', startTime: '2026-12-20T15:00:00Z' }
+        ] as unknown as Cdr[];
+
+        function response(patch: Partial<ConversationSearchResponse> = {}): ConversationSearchResponse {
+            return {
+                results: [
+                    {
+                        cdrUniqueId: 'c',
+                        callStartTime: '',
+                        band: 'MEDIUM',
+                        score: 0.5,
+                        excerpt: 'C',
+                        startSecond: 0,
+                        moreMatches: 0
+                    },
+                    {
+                        cdrUniqueId: 'a',
+                        callStartTime: '',
+                        band: 'HIGH',
+                        score: 0.7,
+                        excerpt: 'A: cancelar',
+                        startSecond: 30,
+                        moreMatches: 2
+                    }
+                ],
+                coverage: { indexed: 2, total: 3 },
+                closestOutside: null,
+                truncated: false,
+                ...patch
+            };
+        }
+
+        async function setup(withIa = true) {
+            if (withIa) {
+                services = [ServiceEnum.PABX, ServiceEnum.IA];
+                modules = [ModuleEnum.IA];
+            }
+            reportServiceSpy.findToday.and.resolveTo(cdrs);
+            reportServiceSpy.findByDateRange.and.resolveTo(cdrs);
+            const fixture = TestBed.createComponent(ReportPage);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            return fixture;
+        }
+
+        it('sem IA o campo não aparece e o status não é consultado', async () => {
+            const fixture = await setup(false);
+            expect(searchServiceSpy.status).not.toHaveBeenCalled();
+            expect(fixture.nativeElement.querySelector('[data-testid="conversation-search"]')).toBeNull();
+        });
+
+        it('com a busca desligada na plataforma o campo não aparece', async () => {
+            searchServiceSpy.status.and.resolveTo(false);
+            const fixture = await setup();
+            expect(fixture.nativeElement.querySelector('[data-testid="conversation-search"]')).toBeNull();
+        });
+
+        it('mostra só as chamadas encontradas, por relevância, com faixa, trecho e cobertura', async () => {
+            searchServiceSpy.search.and.resolveTo(response());
+            const fixture = await setup();
+            const page = fixture.componentInstance;
+            expect(fixture.nativeElement.querySelector('[data-testid="conversation-search"]')).not.toBeNull();
+
+            page.conversationQuery.set('  cancelar ');
+            await page.searchConversation();
+            fixture.detectChanges();
+
+            const call = searchServiceSpy.search.calls.mostRecent().args[0];
+            expect(call.query).toBe('cancelar');
+            expect(call.from).toBe(call.to);
+            expect(page.filteredCdrs().map((c) => c.uniqueId)).toEqual(['c', 'a']);
+            expect(page.totalCalls()).toBe(2);
+            const text = fixture.nativeElement.textContent;
+            expect(text).toContain('2 chamadas parecidas');
+            expect(text).toContain('Buscou em 2 de 3');
+            expect(text).toContain('A: cancelar');
+            expect(text).toContain('+2 trechos');
+            expect(text).toContain('Alta');
+        });
+
+        it('filtro de status continua valendo dentro do resultado', async () => {
+            searchServiceSpy.search.and.resolveTo(response());
+            const fixture = await setup();
+            const page = fixture.componentInstance;
+            page.conversationQuery.set('cancelar');
+            await page.searchConversation();
+            page.statusFilter.set('ANSWERED');
+            expect(page.filteredCdrs().map((c) => c.uniqueId)).toEqual(['a']);
+        });
+
+        it('limpar busca e trocar de período voltam para todas as chamadas', async () => {
+            searchServiceSpy.search.and.resolveTo(response());
+            const fixture = await setup();
+            const page = fixture.componentInstance;
+            page.conversationQuery.set('cancelar');
+            await page.searchConversation();
+            page.clearSearch();
+            expect(page.filteredCdrs().length).toBe(3);
+
+            await page.searchConversation();
+            expect(page.searchResult()).not.toBeNull();
+            page.onClearDate();
+            expect(page.searchResult()).toBeNull();
+        });
+
+        it('resposta de uma busca antiga é descartada', async () => {
+            let resolveOld!: (r: ConversationSearchResponse) => void;
+            searchServiceSpy.search.and.returnValues(
+                new Promise((r) => (resolveOld = r)),
+                Promise.resolve(response({ results: [] }))
+            );
+            const fixture = await setup();
+            const page = fixture.componentInstance;
+            page.conversationQuery.set('velha');
+            const old = page.searchConversation();
+            page.conversationQuery.set('nova');
+            await page.searchConversation();
+            resolveOld(response());
+            await old;
+            expect(page.searchResult()!.results).toEqual([]);
+        });
+
+        it('sem candidatas oferece aumentar o período até a mais parecida e repete a busca', async () => {
+            searchServiceSpy.search.and.returnValues(
+                Promise.resolve(
+                    response({ results: [], closestOutside: { cdrUniqueId: 'x', date: '2026-12-10', band: 'MEDIUM' } })
+                ),
+                Promise.resolve(response())
+            );
+            const fixture = await setup();
+            const page = fixture.componentInstance;
+            page.dateRange.set([new Date(2026, 11, 15), new Date(2026, 11, 20)]);
+            page.conversationQuery.set('cancelar');
+            await page.searchConversation();
+            fixture.detectChanges();
+            expect(fixture.nativeElement.textContent).toContain('10/12/2026, faixa Média');
+
+            await page.expandToClosest();
+
+            const [start, end] = reportServiceSpy.findByDateRange.calls.mostRecent().args;
+            expect(start).toEqual(new Date(2026, 11, 10));
+            expect(end.getDate()).toBe(20);
+            const again = searchServiceSpy.search.calls.mostRecent().args[0];
+            expect(again).toEqual({ query: 'cancelar', from: '2026-12-10', to: '2026-12-20' });
+            expect(page.searchResult()!.results.length).toBe(2);
+        });
+
+        it('busca ocupada avisa sem apagar a tela', async () => {
+            searchServiceSpy.search.and.rejectWith(new HttpErrorResponse({ status: 429 }));
+            const fixture = await setup();
+            const page = fixture.componentInstance;
+            page.conversationQuery.set('cancelar');
+            await page.searchConversation();
+            expect(page.searchResult()).toBeNull();
+            expect(page.searching()).toBeFalse();
         });
     });
 });
