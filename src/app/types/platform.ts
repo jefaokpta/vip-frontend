@@ -10,3 +10,15 @@ export interface LlmPriceLimit {
     maxPromptPrice: number | null;
     maxCompletionPrice: number | null;
 }
+
+/**
+ * Modelo de embedding da busca na conversa (um só, sem reserva) e cortes das faixas de semelhança.
+ * `model` nulo = busca desligada.
+ */
+export interface EmbeddingConfig {
+    model: string | null;
+    dims: number;
+    bandHigh: number;
+    bandMedium: number;
+    bandLow: number;
+}

@@ -16,6 +16,7 @@ import { InputText } from 'primeng/inputtext';
 import { Message } from 'primeng/message';
 import { Toast } from 'primeng/toast';
 import { PlatformService } from '@/ia/platform.service';
+import { EmbeddingConfigComponent } from '@/ia/embedding-config.component';
 
 export const MAX_MODELS = 3;
 
@@ -33,7 +34,7 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
     selector: 'p-llm-models-page',
     standalone: true,
     providers: [MessageService],
-    imports: [Button, Card, InputNumber, InputText, Message, ReactiveFormsModule, Toast],
+    imports: [Button, Card, EmbeddingConfigComponent, InputNumber, InputText, Message, ReactiveFormsModule, Toast],
     template: `
         <p-card>
             <ng-template #title>
@@ -141,6 +142,7 @@ function noDuplicates(array: AbstractControl): ValidationErrors | null {
                 <small class="text-red-500 block mt-2">Erro ao salvar os modelos ou o preço máximo</small>
             }
         </p-card>
+        <p-embedding-config />
         <p-toast />
     `
 })

@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { environment } from '../../environments/environment';
 import { executeRequest, httpHeaders } from '@/util/utils';
-import { LlmModel, LlmPriceLimit } from '@/types/platform';
+import { EmbeddingConfig, LlmModel, LlmPriceLimit } from '@/types/platform';
 
 const TIMEOUT = 10_000;
 
@@ -87,6 +87,18 @@ export class PlatformService {
     savePriceLimit(limit: LlmPriceLimit): Promise<LlmPriceLimit> {
         return executeRequest(
             this.http.put<LlmPriceLimit>(`${this.url}/llm-price-limit`, limit, httpHeaders()),
+            TIMEOUT
+        );
+    }
+
+    getEmbeddingConfig(): Promise<EmbeddingConfig> {
+        return executeRequest(this.http.get<EmbeddingConfig>(`${this.url}/embedding-config`, httpHeaders()), TIMEOUT);
+    }
+
+    /** `confirmModelChange` é exigido pelo vip-ia para trocar modelo ou dimensões de uma busca já ligada. */
+    saveEmbeddingConfig(config: EmbeddingConfig & { confirmModelChange: boolean }): Promise<EmbeddingConfig> {
+        return executeRequest(
+            this.http.put<EmbeddingConfig>(`${this.url}/embedding-config`, config, httpHeaders()),
             TIMEOUT
         );
     }

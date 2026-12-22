@@ -19,8 +19,17 @@ describe('LlmModelsPage', () => {
             'listModels',
             'saveModels',
             'getPriceLimit',
-            'savePriceLimit'
+            'savePriceLimit',
+            'getEmbeddingConfig',
+            'saveEmbeddingConfig'
         ]);
+        service.getEmbeddingConfig.and.resolveTo({
+            model: null,
+            dims: 768,
+            bandHigh: 0.6,
+            bandMedium: 0.45,
+            bandLow: 0.35
+        });
         if (models instanceof Error) service.listModels.and.rejectWith(models);
         else service.listModels.and.resolveTo(models);
         service.getPriceLimit.and.resolveTo({ maxPromptPrice: 0.15, maxCompletionPrice: 0.4 });
@@ -110,10 +119,12 @@ describe('LlmModelsPage', () => {
             'listModels',
             'saveModels',
             'getPriceLimit',
-            'savePriceLimit'
+            'savePriceLimit',
+            'getEmbeddingConfig'
         ]);
         service.listModels.and.returnValue(new Promise(() => undefined));
         service.getPriceLimit.and.returnValue(new Promise(() => undefined));
+        service.getEmbeddingConfig.and.returnValue(new Promise(() => undefined));
         TestBed.configureTestingModule({
             imports: [LlmModelsPage],
             providers: [provideNoopAnimations(), { provide: PlatformService, useValue: service }]
