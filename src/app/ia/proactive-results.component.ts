@@ -1,6 +1,5 @@
 import { Component, OnInit, signal } from '@angular/core';
 import { Card } from 'primeng/card';
-import { Panel } from 'primeng/panel';
 import { AgentService } from '@/ia/agent.service';
 import { renderMarkdown } from '@/pabx/report/agent-runs.component';
 import { hourLabel } from '@/ia/agent-form.page';
@@ -88,7 +87,7 @@ interface ResultView {
 @Component({
     selector: 'app-proactive-results',
     standalone: true,
-    imports: [Card, Panel],
+    imports: [Card],
     template: `
         @if (items().length > 0) {
             <p-card class="block mb-4">
@@ -97,35 +96,51 @@ interface ResultView {
                 </ng-template>
                 @for (item of items(); track item.agentId) {
                     @let view = showingPrevious().has(item.agentId) ? previousOf(item) : current(item);
-                    <p-panel [toggleable]="true" toggler="header" class="block mb-4">
-                        <ng-template #header>
-                            <div class="flex flex-col">
-                                <span class="font-semibold">{{ view.agentName }}</span>
-                                <small class="text-gray-500">{{ view.label }} · {{ view.detail }}</small>
+                    <div class="mb-3">
+                        <button
+                            type="button"
+                            class="flex items-center gap-2 w-full text-left cursor-pointer"
+                            [attr.aria-expanded]="opened().has(item.agentId)"
+                            (click)="toggleOpen(item.agentId)"
+                        >
+                            <i
+                                [class]="opened().has(item.agentId) ? 'pi pi-chevron-down' : 'pi pi-chevron-right'"
+                                aria-hidden="true"
+                            ></i>
+                            <i class="pi pi-sparkles text-primary" aria-hidden="true"></i>
+                            <span class="font-semibold">{{ view.agentName }}</span>
+                            <small class="text-gray-500">{{ view.label }} · {{ view.detail }}</small>
+                        </button>
+                        @if (opened().has(item.agentId)) {
+                            <div class="mt-2 pl-6">
+                                @if (view.run.status === 'FAILED') {
+                                    <span class="text-sm text-red-500"
+                                        >Não foi possível gerar: {{ view.run.lastError }}</span
+                                    >
+                                } @else if (!view.run.sourceCount) {
+                                    <span class="text-sm text-gray-500"
+                                        >Sem respostas analisadas até {{ hour(view.run) }}</span
+                                    >
+                                } @else {
+                                    <div class="proactive-markdown" [innerHTML]="view.html"></div>
+                                }
+                                @if (item.previousLabel) {
+                                    <button
+                                        type="button"
+                                        data-toggle-previous
+                                        class="mt-3 block text-sm text-primary underline cursor-pointer"
+                                        (click)="togglePrevious(item.agentId)"
+                                    >
+                                        {{
+                                            showingPrevious().has(item.agentId)
+                                                ? 'Voltar para hoje'
+                                                : 'Ver fechamento de ' + item.previousLabel
+                                        }}
+                                    </button>
+                                }
                             </div>
-                        </ng-template>
-                        @if (view.run.status === 'FAILED') {
-                            <span class="text-sm text-red-500">Não foi possível gerar: {{ view.run.lastError }}</span>
-                        } @else if (!view.run.sourceCount) {
-                            <span class="text-sm text-gray-500">Sem respostas analisadas até {{ hour(view.run) }}</span>
-                        } @else {
-                            <div class="proactive-markdown" [innerHTML]="view.html"></div>
                         }
-                        @if (item.previousLabel) {
-                            <button
-                                type="button"
-                                data-toggle-previous
-                                class="mt-3 text-sm text-primary underline cursor-pointer"
-                                (click)="togglePrevious(item.agentId)"
-                            >
-                                {{
-                                    showingPrevious().has(item.agentId)
-                                        ? 'Voltar para hoje'
-                                        : 'Ver fechamento de ' + item.previousLabel
-                                }}
-                            </button>
-                        }
-                    </p-panel>
+                    </div>
                 }
             </p-card>
         }
@@ -137,6 +152,8 @@ export class ProactiveResultsComponent implements OnInit {
     today = todayInBrasilia();
     readonly items = signal<(ResultView & { previous: ResultView | null })[]>([]);
     readonly showingPrevious = signal(new Set<number>());
+    /** Agentes abertos; começam todos abertos para o resultado aparecer de cara na tela inicial. */
+    readonly opened = signal(new Set<number>());
 
     constructor(
         private readonly agentService: AgentService,
@@ -148,6 +165,7 @@ export class ProactiveResultsComponent implements OnInit {
         try {
             const results = await this.agentService.proactiveLatest();
             this.items.set(results.map((r) => this.toItem(r)));
+            this.opened.set(new Set(results.map((r) => r.agentId)));
         } catch {
             this.items.set([]);
         }
@@ -163,6 +181,14 @@ export class ProactiveResultsComponent implements OnInit {
 
     hour(run: ProactiveRunView): string {
         return hourLabel(run.runHour);
+    }
+
+    toggleOpen(agentId: number) {
+        this.opened.update((set) => {
+            const next = new Set(set);
+            if (!next.delete(agentId)) next.add(agentId);
+            return next;
+        });
     }
 
     togglePrevious(agentId: number) {
