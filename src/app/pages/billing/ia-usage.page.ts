@@ -3,12 +3,13 @@ import { Card } from 'primeng/card';
 import { ChartModule } from 'primeng/chart';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { Message } from 'primeng/message';
-import { IaUsageService, IaUsageTotals, IaUsageType } from '@/pages/billing/ia-usage.service';
+import { IaUsageService, IaUsageTotals, IaUsageType, ProviderCredits } from '@/pages/billing/ia-usage.service';
 import { CompanyService } from '@/pages/company/company.service';
 import { TableModule } from 'primeng/table';
 import { InputText } from 'primeng/inputtext';
 import { IconField } from 'primeng/iconfield';
 import { InputIcon } from 'primeng/inputicon';
+import { Tag } from 'primeng/tag';
 
 export const IA_USAGE_LABEL: Record<IaUsageType, string> = {
     TRANSCRIPTION: 'Transcrição',
@@ -56,7 +57,7 @@ export function formatUsd(value: number): string {
 @Component({
     selector: 'p-ia-usage-page',
     standalone: true,
-    imports: [Card, ChartModule, ProgressSpinner, Message, TableModule, InputText, IconField, InputIcon],
+    imports: [Card, ChartModule, ProgressSpinner, Message, TableModule, InputText, IconField, InputIcon, Tag],
     template: `
         <p-card>
             <ng-template #title>
@@ -75,12 +76,58 @@ export function formatUsd(value: number): string {
                 />
             }
             @if (!loading() && !error() && totals(); as t) {
-                <div
-                    data-testid="ia-usage-total"
-                    class="rounded-xl shadow px-4 py-3 mb-4 flex flex-col gap-1 border-l-4 border-green-500 bg-white dark:bg-surface-900 max-w-sm"
-                >
-                    <span class="text-xs font-semibold uppercase tracking-wide text-surface-500">Total em 30 dias</span>
-                    <span class="text-3xl font-bold">{{ formatUsd(t.total) }}</span>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div
+                        data-testid="ia-usage-total"
+                        class="rounded-xl shadow px-4 py-3 flex flex-col gap-1 border-l-4 border-green-500 bg-white dark:bg-surface-900"
+                    >
+                        <span class="text-xs font-semibold uppercase tracking-wide text-surface-500"
+                            >Total em 30 dias</span
+                        >
+                        <span class="text-3xl font-bold">{{ formatUsd(t.total) }}</span>
+                    </div>
+                    @for (c of credits(); track c.provider) {
+                        <div
+                            [attr.data-testid]="'credits-' + c.provider"
+                            class="rounded-xl shadow px-4 py-3 flex flex-col gap-1 border-l-4 bg-white dark:bg-surface-900"
+                            [class.border-red-500]="c.low"
+                            [class.border-surface-300]="!c.available"
+                            [class.border-primary-500]="c.available && !c.low"
+                        >
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-semibold uppercase tracking-wide text-surface-500">
+                                    {{ c.provider === 'OPENROUTER' ? 'Saldo OpenRouter' : 'Créditos ElevenLabs' }}
+                                </span>
+                                @if (c.low) {
+                                    <p-tag data-testid="credits-low" severity="danger" value="Saldo baixo" />
+                                }
+                            </div>
+                            @if (!c.available) {
+                                <span class="text-sm text-surface-500">Indisponível: {{ c.error }}</span>
+                            } @else if (c.provider === 'OPENROUTER') {
+                                <span class="text-3xl font-bold" [class.text-red-500]="c.low">{{
+                                    formatUsd(c.remaining ?? 0)
+                                }}</span>
+                                @if (c.keyRemaining != null) {
+                                    <small class="text-surface-500"
+                                        >Limite da chave: {{ formatUsd(c.keyRemaining) }} de
+                                        {{ formatUsd(c.keyLimit ?? 0) }}</small
+                                    >
+                                }
+                            } @else {
+                                <span class="text-3xl font-bold" [class.text-red-500]="c.low">{{
+                                    formatCredits(c.remaining ?? 0)
+                                }}</span>
+                                <small class="text-surface-500"
+                                    >de {{ formatCredits(c.limit ?? 0) }}
+                                    @if (c.resetsAt) {
+                                        · renova em {{ formatDate(c.resetsAt) }}
+                                    }
+                                </small>
+                            }
+                            <small class="text-surface-400">Consultado às {{ formatTime(c.checkedAt) }}</small>
+                        </div>
+                    }
                 </div>
                 <div class="rounded-xl border border-surface-200 dark:border-surface-700 p-4">
                     <h3 class="font-semibold text-lg mb-2">Custo por tipo (US$)</h3>
@@ -172,11 +219,22 @@ export class IaUsagePage implements OnInit {
     /** Todas as empresas com consumo, com nome quando o manager devolve. */
     readonly companyRows = signal<CompanyUsageRow[]>([]);
     readonly companyChartHeight = signal(200);
+    /** Créditos dos provedores; vazio quando a consulta falha (o resto do painel segue). */
+    readonly credits = signal<ProviderCredits[]>([]);
     chartData: any;
     chartOptions: any;
     companyChartData: any;
     companyChartOptions: any;
     protected readonly formatUsd = formatUsd;
+    protected formatCredits(value: number): string {
+        return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 }).format(value);
+    }
+    protected formatDate(iso: string): string {
+        return new Date(iso).toLocaleDateString('pt-BR');
+    }
+    protected formatTime(iso: string): string {
+        return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
     protected readonly order = ORDER;
     protected readonly label = IA_USAGE_LABEL;
     protected readonly topCompanies = TOP_COMPANIES;
@@ -189,10 +247,12 @@ export class IaUsagePage implements OnInit {
     async ngOnInit(): Promise<void> {
         try {
             // Sem nomes (falha no manager), a tela segue com o ID da empresa.
-            const [totals, companies] = await Promise.all([
+            const [totals, companies, credits] = await Promise.all([
                 this.service.totals(30),
-                this.companyService.findAll().catch(() => [])
+                this.companyService.findAll().catch(() => []),
+                this.service.credits().catch(() => [] as ProviderCredits[])
             ]);
+            this.credits.set(credits);
             const names = new Map(companies.map((c) => [c.companyId, c.name]));
             const rows = totals.byCompany.map((c) => ({
                 companyId: c.companyId,

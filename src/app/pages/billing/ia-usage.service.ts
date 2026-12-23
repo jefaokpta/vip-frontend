@@ -29,6 +29,20 @@ export interface IaCompanyUsage {
     byType: Record<IaUsageType, number>;
 }
 
+/** Créditos de um provedor: OpenRouter em US$ (conta e limite da chave), ElevenLabs em créditos do ciclo. */
+export interface ProviderCredits {
+    provider: 'OPENROUTER' | 'ELEVENLABS';
+    available: boolean;
+    error?: string | null;
+    low: boolean;
+    checkedAt: string;
+    remaining?: number | null;
+    limit?: number | null;
+    keyRemaining?: number | null;
+    keyLimit?: number | null;
+    resetsAt?: string | null;
+}
+
 /** Consumo de IA de toda a plataforma (vip-ia), só para o financeiro SaaS. */
 @Injectable({ providedIn: 'root' })
 export class IaUsageService {
@@ -40,6 +54,13 @@ export class IaUsageService {
                 `${environment.IA_BACKEND_URL}/internal/usage/totals?days=${days}`,
                 httpHeaders()
             ),
+            15_000
+        );
+    }
+
+    credits(): Promise<ProviderCredits[]> {
+        return executeRequest(
+            this.http.get<ProviderCredits[]>(`${environment.IA_BACKEND_URL}/internal/usage/credits`, httpHeaders()),
             15_000
         );
     }

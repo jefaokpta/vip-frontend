@@ -35,7 +35,8 @@ describe('IaUsagePage', () => {
     };
 
     beforeEach(() => {
-        service = jasmine.createSpyObj('IaUsageService', ['totals']);
+        service = jasmine.createSpyObj('IaUsageService', ['totals', 'credits']);
+        service.credits.and.resolveTo([]);
         companyService = jasmine.createSpyObj('CompanyService', ['findAll']);
         companyService.findAll.and.resolveTo([{ companyId: '200000', name: 'Loja Grande' } as Company]);
         TestBed.configureTestingModule({
@@ -119,5 +120,71 @@ describe('IaUsagePage', () => {
         expect(formatUsd(0.0012)).toContain('0,0012');
         expect(formatUsd(12.5)).toContain('12,50');
         expect(formatUsd(0)).toContain('0,00');
+    });
+
+    describe('créditos dos provedores', () => {
+        const checkedAt = '2026-12-23T12:00:00Z';
+
+        it('mostra saldo da OpenRouter e créditos da ElevenLabs', async () => {
+            service.totals.and.resolveTo(totals);
+            service.credits.and.resolveTo([
+                {
+                    provider: 'OPENROUTER',
+                    available: true,
+                    low: false,
+                    checkedAt,
+                    remaining: 74.75,
+                    limit: 100,
+                    keyRemaining: 49.5,
+                    keyLimit: 50
+                },
+                {
+                    provider: 'ELEVENLABS',
+                    available: true,
+                    low: false,
+                    checkedAt,
+                    remaining: 119957,
+                    limit: 121410,
+                    resetsAt: '2027-01-15T00:00:00Z'
+                }
+            ]);
+            const el: HTMLElement = (await render()).nativeElement;
+            const or = el.querySelector('[data-testid="credits-OPENROUTER"]')!.textContent!;
+            expect(or).toContain(formatUsd(74.75));
+            expect(or).toContain(formatUsd(49.5));
+            const eleven = el.querySelector('[data-testid="credits-ELEVENLABS"]')!.textContent!;
+            expect(eleven).toContain('119.957');
+            expect(eleven).toContain('121.410');
+            expect(el.querySelector('[data-testid="credits-low"]')).toBeNull();
+        });
+
+        it('destaca o provedor com saldo baixo', async () => {
+            service.totals.and.resolveTo(totals);
+            service.credits.and.resolveTo([
+                { provider: 'OPENROUTER', available: true, low: true, checkedAt, remaining: 5, limit: 100 }
+            ]);
+            const el: HTMLElement = (await render()).nativeElement;
+            const card = el.querySelector('[data-testid="credits-OPENROUTER"]')!;
+            expect(card.querySelector('[data-testid="credits-low"]')!.textContent).toContain('Saldo baixo');
+        });
+
+        it('mostra o motivo quando a consulta falha', async () => {
+            service.totals.and.resolveTo(totals);
+            service.credits.and.resolveTo([
+                { provider: 'ELEVENLABS', available: false, low: false, checkedAt, error: 'HTTP 401: sem user_read' }
+            ]);
+            const el: HTMLElement = (await render()).nativeElement;
+            expect(el.querySelector('[data-testid="credits-ELEVENLABS"]')!.textContent).toContain(
+                'Indisponível: HTTP 401: sem user_read'
+            );
+        });
+
+        it('falha ao buscar créditos não derruba o painel', async () => {
+            service.totals.and.resolveTo(totals);
+            service.credits.and.rejectWith(new Error('fora'));
+            const el: HTMLElement = (await render()).nativeElement;
+            expect(el.querySelector('[data-testid="ia-usage-total"]')).not.toBeNull();
+            expect(el.querySelector('[data-testid="credits-OPENROUTER"]')).toBeNull();
+        });
     });
 });
