@@ -4,6 +4,11 @@ import { ChartModule } from 'primeng/chart';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { Message } from 'primeng/message';
 import { IaUsageService, IaUsageTotals, IaUsageType } from '@/pages/billing/ia-usage.service';
+import { CompanyService } from '@/pages/company/company.service';
+import { TableModule } from 'primeng/table';
+import { InputText } from 'primeng/inputtext';
+import { IconField } from 'primeng/iconfield';
+import { InputIcon } from 'primeng/inputicon';
 
 export const IA_USAGE_LABEL: Record<IaUsageType, string> = {
     TRANSCRIPTION: 'Transcrição',
@@ -14,6 +19,28 @@ export const IA_USAGE_LABEL: Record<IaUsageType, string> = {
 };
 
 const ORDER: IaUsageType[] = ['TRANSCRIPTION', 'SPEAKER_ID', 'AGENT_RUN', 'PROACTIVE_RUN', 'EMBEDDING'];
+
+/** Empresas no gráfico; as demais ficam só na tabela. */
+export const TOP_COMPANIES = 15;
+
+const TYPE_COLORS: Record<IaUsageType, string> = {
+    TRANSCRIPTION: '--p-blue-500',
+    SPEAKER_ID: '--p-purple-500',
+    AGENT_RUN: '--p-green-500',
+    PROACTIVE_RUN: '--p-orange-500',
+    EMBEDDING: '--p-teal-500'
+};
+
+export interface CompanyUsageRow {
+    companyId: string;
+    name: string;
+    total: number;
+    TRANSCRIPTION: number;
+    SPEAKER_ID: number;
+    AGENT_RUN: number;
+    PROACTIVE_RUN: number;
+    EMBEDDING: number;
+}
 
 /** Valores pequenos (frações de centavo) aparecem com mais casas para não virarem US$ 0,00. */
 export function formatUsd(value: number): string {
@@ -29,7 +56,7 @@ export function formatUsd(value: number): string {
 @Component({
     selector: 'p-ia-usage-page',
     standalone: true,
-    imports: [Card, ChartModule, ProgressSpinner, Message],
+    imports: [Card, ChartModule, ProgressSpinner, Message, TableModule, InputText, IconField, InputIcon],
     template: `
         <p-card>
             <ng-template #title>
@@ -59,6 +86,81 @@ export function formatUsd(value: number): string {
                     <h3 class="font-semibold text-lg mb-2">Custo por tipo (US$)</h3>
                     <p-chart type="bar" height="320" [data]="chartData" [options]="chartOptions" />
                 </div>
+
+                <div class="rounded-xl border border-surface-200 dark:border-surface-700 p-4 mt-4">
+                    <h3 class="font-semibold text-lg mb-2">Consumo por empresa (US$)</h3>
+                    @if (companyRows().length === 0) {
+                        <div class="text-center p-4 text-surface-500">Nenhum consumo no período.</div>
+                    } @else {
+                        <span class="text-sm text-surface-500">
+                            {{
+                                companyRows().length > topCompanies
+                                    ? 'As ' +
+                                      topCompanies +
+                                      ' empresas que mais gastaram; todas estão na tabela abaixo.'
+                                    : 'Da empresa que mais gastou para a que menos gastou.'
+                            }}
+                        </span>
+                        <p-chart
+                            data-testid="ia-usage-companies-chart"
+                            type="bar"
+                            [height]="companyChartHeight() + 'px'"
+                            [data]="companyChartData"
+                            [options]="companyChartOptions"
+                        />
+
+                        <div class="flex justify-end mt-4 mb-2">
+                            <p-iconfield>
+                                <p-inputicon class="pi pi-search" />
+                                <input
+                                    pInputText
+                                    type="text"
+                                    placeholder="Pesquisar empresa"
+                                    (input)="companyTable.filterGlobal($any($event.target).value, 'contains')"
+                                />
+                            </p-iconfield>
+                        </div>
+                        <p-table
+                            #companyTable
+                            data-testid="ia-usage-companies-table"
+                            [value]="companyRows()"
+                            [paginator]="companyRows().length > 20"
+                            [rows]="20"
+                            sortField="total"
+                            [sortOrder]="-1"
+                            [globalFilterFields]="['name', 'companyId']"
+                            stripedRows
+                        >
+                            <ng-template pTemplate="header">
+                                <tr>
+                                    <th pSortableColumn="name">Empresa <p-sortIcon field="name" /></th>
+                                    @for (type of order; track type) {
+                                        <th [pSortableColumn]="type" class="text-right">
+                                            {{ label[type] }} <p-sortIcon [field]="type" />
+                                        </th>
+                                    }
+                                    <th pSortableColumn="total" class="text-right">
+                                        Total <p-sortIcon field="total" />
+                                    </th>
+                                </tr>
+                            </ng-template>
+                            <ng-template pTemplate="body" let-row>
+                                <tr>
+                                    <td>
+                                        {{ row.name }}
+                                        @if (row.name !== row.companyId) {
+                                            <span class="text-xs text-surface-500">({{ row.companyId }})</span>
+                                        }
+                                    </td>
+                                    @for (type of order; track type) {
+                                        <td class="text-right">{{ formatUsd(row[type]) }}</td>
+                                    }
+                                    <td class="text-right font-semibold">{{ formatUsd(row.total) }}</td>
+                                </tr>
+                            </ng-template>
+                        </p-table>
+                    }
+                </div>
             }
         </p-card>
     `
@@ -67,16 +169,40 @@ export class IaUsagePage implements OnInit {
     readonly loading = signal(true);
     readonly error = signal(false);
     readonly totals = signal<IaUsageTotals | null>(null);
+    /** Todas as empresas com consumo, com nome quando o manager devolve. */
+    readonly companyRows = signal<CompanyUsageRow[]>([]);
+    readonly companyChartHeight = signal(200);
     chartData: any;
     chartOptions: any;
+    companyChartData: any;
+    companyChartOptions: any;
     protected readonly formatUsd = formatUsd;
+    protected readonly order = ORDER;
+    protected readonly label = IA_USAGE_LABEL;
+    protected readonly topCompanies = TOP_COMPANIES;
 
-    constructor(private readonly service: IaUsageService) {}
+    constructor(
+        private readonly service: IaUsageService,
+        private readonly companyService: CompanyService
+    ) {}
 
     async ngOnInit(): Promise<void> {
         try {
-            const totals = await this.service.totals(30);
+            // Sem nomes (falha no manager), a tela segue com o ID da empresa.
+            const [totals, companies] = await Promise.all([
+                this.service.totals(30),
+                this.companyService.findAll().catch(() => [])
+            ]);
+            const names = new Map(companies.map((c) => [c.companyId, c.name]));
+            const rows = totals.byCompany.map((c) => ({
+                companyId: c.companyId,
+                name: names.get(c.companyId) ?? c.companyId,
+                total: c.total,
+                ...Object.fromEntries(ORDER.map((type) => [type, c.byType[type] ?? 0]))
+            })) as CompanyUsageRow[];
             this.buildChart(totals);
+            this.buildCompanyChart(rows.slice(0, TOP_COMPANIES));
+            this.companyRows.set(rows);
             this.totals.set(totals);
         } catch {
             this.error.set(true);
@@ -117,6 +243,51 @@ export class IaUsagePage implements OnInit {
                     ticks: { color: secondary, callback: (value: number) => formatUsd(value) },
                     grid: { color: border, drawTicks: false }
                 }
+            }
+        };
+    }
+
+    /** Barras horizontais empilhadas por tipo: o tamanho da barra é o total da empresa. */
+    private buildCompanyChart(rows: CompanyUsageRow[]): void {
+        const style = getComputedStyle(document.documentElement);
+        const secondary = style.getPropertyValue('--text-color-secondary');
+        const border = style.getPropertyValue('--surface-border');
+        this.companyChartHeight.set(Math.max(200, rows.length * 32 + 80));
+        this.companyChartData = {
+            labels: rows.map((r) => r.name),
+            datasets: ORDER.map((type) => {
+                const color = style.getPropertyValue(TYPE_COLORS[type]);
+                return {
+                    label: IA_USAGE_LABEL[type],
+                    data: rows.map((r) => r[type]),
+                    backgroundColor: color,
+                    borderColor: color,
+                    maxBarThickness: 24
+                };
+            })
+        };
+        this.companyChartOptions = {
+            indexAxis: 'y',
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { position: 'bottom', labels: { color: secondary } },
+                tooltip: {
+                    callbacks: {
+                        label: (ctx: { dataset: { label: string }; parsed: { x: number } }) =>
+                            `${ctx.dataset.label}: ${formatUsd(ctx.parsed.x)}`,
+                        footer: (items: { dataIndex: number }[]) =>
+                            items.length ? `Total: ${formatUsd(rows[items[0].dataIndex].total)}` : ''
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    stacked: true,
+                    beginAtZero: true,
+                    ticks: { color: secondary, callback: (value: number) => formatUsd(value) },
+                    grid: { color: border, drawTicks: false }
+                },
+                y: { stacked: true, ticks: { color: secondary }, grid: { display: false } }
             }
         };
     }

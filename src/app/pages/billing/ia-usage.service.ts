@@ -18,6 +18,15 @@ export interface IaUsageTotals {
     /** US$ */
     total: number;
     byType: IaUsageTypeTotal[];
+    /** Da empresa que mais gastou para a que menos gastou. */
+    byCompany: IaCompanyUsage[];
+}
+
+export interface IaCompanyUsage {
+    companyId: string;
+    /** US$ */
+    total: number;
+    byType: Record<IaUsageType, number>;
 }
 
 /** Consumo de IA de toda a plataforma (vip-ia), só para o financeiro SaaS. */

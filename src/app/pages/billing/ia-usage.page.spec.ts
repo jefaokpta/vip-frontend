@@ -2,9 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { formatUsd, IaUsagePage } from '@/pages/billing/ia-usage.page';
 import { IaUsageService, IaUsageTotals } from '@/pages/billing/ia-usage.service';
+import { CompanyService } from '@/pages/company/company.service';
+import { Company } from '@/types/company';
 
 describe('IaUsagePage', () => {
     let service: jasmine.SpyObj<IaUsageService>;
+    let companyService: jasmine.SpyObj<CompanyService>;
 
     const totals: IaUsageTotals = {
         from: '2026-11-23T00:00:00Z',
@@ -16,14 +19,32 @@ describe('IaUsagePage', () => {
             { usageType: 'AGENT_RUN', records: 5000, cost: 1.9 },
             { usageType: 'PROACTIVE_RUN', records: 6, cost: 0.36 },
             { usageType: 'SPEAKER_ID', records: 5000, cost: 1.55 }
+        ],
+        byCompany: [
+            {
+                companyId: '200000',
+                total: 150,
+                byType: { TRANSCRIPTION: 148, SPEAKER_ID: 1, AGENT_RUN: 1, PROACTIVE_RUN: 0, EMBEDDING: 0 }
+            },
+            {
+                companyId: '100023',
+                total: 21.25,
+                byType: { TRANSCRIPTION: 18.67, SPEAKER_ID: 0.55, AGENT_RUN: 0.9, PROACTIVE_RUN: 0.36, EMBEDDING: 0.18 }
+            }
         ]
     };
 
     beforeEach(() => {
         service = jasmine.createSpyObj('IaUsageService', ['totals']);
+        companyService = jasmine.createSpyObj('CompanyService', ['findAll']);
+        companyService.findAll.and.resolveTo([{ companyId: '200000', name: 'Loja Grande' } as Company]);
         TestBed.configureTestingModule({
             imports: [IaUsagePage],
-            providers: [{ provide: IaUsageService, useValue: service }, provideNoopAnimations()]
+            providers: [
+                { provide: IaUsageService, useValue: service },
+                { provide: CompanyService, useValue: companyService },
+                provideNoopAnimations()
+            ]
         });
     });
 
@@ -50,6 +71,42 @@ describe('IaUsagePage', () => {
             'Embedding (busca)'
         ]);
         expect(page.chartData.datasets[0].data).toEqual([166.67, 1.55, 1.9, 0.36, 0.18]);
+    });
+
+    it('mostra as empresas da que mais gastou para a que menos, com nome quando existe', async () => {
+        service.totals.and.resolveTo(totals);
+        const fixture = await render();
+        const page = fixture.componentInstance;
+        expect(page.companyRows().map((r) => r.name)).toEqual(['Loja Grande', '100023']);
+        expect(page.companyChartData.labels).toEqual(['Loja Grande', '100023']);
+        expect(page.companyChartData.datasets.length).toBe(5);
+        expect(page.companyChartData.datasets[0].label).toBe('Transcrição');
+        expect(page.companyChartData.datasets[0].data).toEqual([148, 18.67]);
+        expect(page.companyChartOptions.indexAxis).toBe('y');
+        const table = fixture.nativeElement.querySelector('[data-testid="ia-usage-companies-table"]').textContent;
+        expect(table).toContain('Loja Grande');
+        expect(table).toContain('(200000)');
+        expect(table).toContain('150,00');
+    });
+
+    it('o gráfico mostra só as 15 que mais gastaram e a tabela mostra todas', async () => {
+        const many = Array.from({ length: 20 }, (_, i) => ({
+            companyId: `c${i}`,
+            total: 100 - i,
+            byType: { TRANSCRIPTION: 100 - i, SPEAKER_ID: 0, AGENT_RUN: 0, PROACTIVE_RUN: 0, EMBEDDING: 0 }
+        }));
+        service.totals.and.resolveTo({ ...totals, byCompany: many });
+        const fixture = await render();
+        const page = fixture.componentInstance;
+        expect(page.companyChartData.labels.length).toBe(15);
+        expect(page.companyRows().length).toBe(20);
+    });
+
+    it('sem nomes do manager, usa o ID da empresa', async () => {
+        companyService.findAll.and.rejectWith(new Error('403'));
+        service.totals.and.resolveTo(totals);
+        const fixture = await render();
+        expect(fixture.componentInstance.companyRows().map((r) => r.name)).toEqual(['200000', '100023']);
     });
 
     it('avisa quando não consegue carregar', async () => {
