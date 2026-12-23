@@ -8,6 +8,10 @@ import { User } from '@/types/user';
 import { MenuItem } from 'primeng/api';
 import { UserService } from '@/pages/users/user.service';
 import { ModuleEnum } from '@/types/module-enum';
+import { IaUsageService } from '@/pages/billing/ia-usage.service';
+
+/** Texto do aviso (bolinha vermelha) no menu quando um provedor de IA está com saldo baixo. */
+export const LOW_CREDITS_ALERT = 'Saldo baixo em provedor de IA';
 
 @Component({
     selector: 'app-menu',
@@ -314,6 +318,7 @@ export class AppMenu implements OnInit {
                     routerLink: ['/pages/billing']
                 },
                 {
+                    id: 'ia-usage',
                     label: 'Consumo de IA',
                     icon: 'pi pi-fw pi-chart-bar',
                     roles: [RoleEnum.ROLE_SAAS_FINANCE],
@@ -325,12 +330,32 @@ export class AppMenu implements OnInit {
     filteredModel: MenuItem[] = [];
     private readonly user: User;
 
-    constructor(private readonly userService: UserService) {
+    constructor(
+        private readonly userService: UserService,
+        private readonly iaUsageService: IaUsageService
+    ) {
         this.user = this.userService.getUser();
     }
 
     ngOnInit() {
         this.filteredModel = this.filterByRole(this.model);
+        void this.flagLowCredits();
+    }
+
+    /** Financeiro SaaS: marca "Consumo de IA" (e o grupo dele) quando algum provedor está com saldo baixo. */
+    private async flagLowCredits(): Promise<void> {
+        const parent = this.filteredModel.find((group) => group.items?.some((i) => i.id === 'ia-usage'));
+        const item = parent?.items?.find((i) => i.id === 'ia-usage');
+        if (!parent || !item) return;
+        try {
+            const credits = await this.iaUsageService.credits();
+            if (credits.some((c) => c.low)) {
+                item['alert'] = LOW_CREDITS_ALERT;
+                parent['alert'] = LOW_CREDITS_ALERT;
+            }
+        } catch {
+            // sem aviso quando a consulta falha: o painel mostra o motivo
+        }
     }
 
     /**

@@ -6,12 +6,19 @@ import { UserService } from '@/pages/users/user.service';
 import { RoleEnum } from '@/types/role-enum';
 import { ModuleEnum } from '@/types/module-enum';
 import { ServiceEnum } from '@/types/service-enum';
+import { IaUsageService, ProviderCredits } from '@/pages/billing/ia-usage.service';
+import { LOW_CREDITS_ALERT } from '@/layout/components/app.menu';
 
 describe('AppMenu', () => {
+    let credits: Promise<ProviderCredits[]>;
+
+    beforeEach(() => (credits = Promise.resolve([])));
+
     function buildMenu(roles: RoleEnum[], modules: ModuleEnum[], services: ServiceEnum[] = []): MenuItem[] {
         TestBed.configureTestingModule({
             providers: [
                 provideRouter([]),
+                { provide: IaUsageService, useValue: { credits: () => credits } },
                 {
                     provide: UserService,
                     useValue: {
@@ -100,6 +107,28 @@ describe('AppMenu', () => {
         expect(labels(buildMenu(USER, []))).not.toContain('Consumo de IA');
         TestBed.resetTestingModule();
         expect(labels(buildMenu([...USER, RoleEnum.ROLE_SAAS_FINANCE], []))).toContain('Consumo de IA');
+    });
+
+    function find(items: MenuItem[], id: string): MenuItem | undefined {
+        return items.flatMap((i) => [i, ...(i.items ?? [])]).find((i) => i.id === id);
+    }
+
+    it('marca Consumo de IA e o grupo quando algum provedor está com saldo baixo', async () => {
+        const low = { provider: 'OPENROUTER', available: true, low: true, checkedAt: '' } as ProviderCredits;
+        credits = Promise.resolve([low]);
+        const menu = buildMenu([...USER, RoleEnum.ROLE_SAAS_FINANCE], []);
+        await credits;
+        await Promise.resolve();
+        expect(find(menu, 'ia-usage')!['alert']).toBe(LOW_CREDITS_ALERT);
+        expect(menu.find((g) => g.items?.some((i) => i.id === 'ia-usage'))!['alert']).toBe(LOW_CREDITS_ALERT);
+    });
+
+    it('sem saldo baixo ou com falha na consulta, sem aviso', async () => {
+        credits = Promise.reject(new Error('fora'));
+        const menu = buildMenu([...USER, RoleEnum.ROLE_SAAS_FINANCE], []);
+        await credits.catch(() => undefined);
+        await Promise.resolve();
+        expect(find(menu, 'ia-usage')!['alert']).toBeUndefined();
     });
 
     it('admin com serviço IA vê IA e Agentes, sem System Prompt e Modelos LLM', () => {
