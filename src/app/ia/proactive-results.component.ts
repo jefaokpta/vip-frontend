@@ -96,7 +96,7 @@ interface ResultView {
                 </ng-template>
                 @for (item of items(); track item.agentId) {
                     @let view = showingPrevious().has(item.agentId) ? previousOf(item) : current(item);
-                    <div class="mb-3">
+                    <div class="mb-3 p-3 rounded-border bg-primary-50 dark:bg-primary-900/20">
                         <button
                             type="button"
                             class="flex items-center gap-2 w-full text-left cursor-pointer"
