@@ -4,6 +4,7 @@ import { RoleEnum } from '@/types/role-enum';
 import { BillingRunsPage } from '@/pages/billing/billing-runs.page';
 import { BillingRunDetailPage } from '@/pages/billing/billing-run-detail.page';
 import { OmieConfigPage } from '@/pages/billing/omie-config.page';
+import { IaUsagePage } from '@/pages/billing/ia-usage.page';
 
 export default [
     {
@@ -17,6 +18,12 @@ export default [
         component: OmieConfigPage,
         canActivate: [roleGuard(RoleEnum.ROLE_SAAS_FINANCE)],
         data: { breadcrumb: 'Financeiro > Configuração Omie' }
+    },
+    {
+        path: 'ia-usage',
+        component: IaUsagePage,
+        canActivate: [roleGuard(RoleEnum.ROLE_SAAS_FINANCE)],
+        data: { breadcrumb: 'Financeiro > Consumo de IA' }
     },
     {
         path: ':id',

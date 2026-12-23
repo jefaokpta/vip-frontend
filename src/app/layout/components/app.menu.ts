@@ -312,6 +312,12 @@ export class AppMenu implements OnInit {
                     icon: 'pi pi-fw pi-wallet',
                     roles: [RoleEnum.ROLE_SAAS_FINANCE],
                     routerLink: ['/pages/billing']
+                },
+                {
+                    label: 'Consumo de IA',
+                    icon: 'pi pi-fw pi-chart-bar',
+                    roles: [RoleEnum.ROLE_SAAS_FINANCE],
+                    routerLink: ['/pages/billing/ia-usage']
                 }
             ]
         }

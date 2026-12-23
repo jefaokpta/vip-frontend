@@ -96,6 +96,12 @@ describe('AppMenu', () => {
         expect(labels(buildMenu([...USER, RoleEnum.ROLE_SAAS_FINANCE], []))).toContain('Financeiro');
     });
 
+    it('menu Consumo de IA so para ROLE_SAAS_FINANCE', () => {
+        expect(labels(buildMenu(USER, []))).not.toContain('Consumo de IA');
+        TestBed.resetTestingModule();
+        expect(labels(buildMenu([...USER, RoleEnum.ROLE_SAAS_FINANCE], []))).toContain('Consumo de IA');
+    });
+
     it('admin com serviço IA vê IA e Agentes, sem System Prompt e Modelos LLM', () => {
         const all = labels(buildMenu(ADMIN, [ModuleEnum.IA], [ServiceEnum.IA]));
         expect(all).toContain('IA');
